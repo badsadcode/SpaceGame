@@ -13,6 +13,9 @@ public partial class Atmosphere : Node
 
 	public Vector3 SunToward { get; private set; }
 
+	/// The sun direction of the active Atmosphere, for effects that need it (the lens flare).
+	public static Vector3 CurrentSunToward { get; private set; } = Vector3.Up;
+
 	private ShaderMaterial _skyMat = null!;
 	private float _cloudDrift;
 	private float _cloudTimer;
@@ -25,6 +28,7 @@ public partial class Atmosphere : Node
 	public override void _Ready()
 	{
 		SunToward = SunDirection(SunElevationDeg);
+		CurrentSunToward = SunToward;
 		SetGlobal("sun_dir", SunToward);
 		SetGlobal("wind", new Vector3(0.8f, 0.5f, 0.6f)); // xz direction (normalised in shader), y = strength 0..1
 
@@ -37,7 +41,7 @@ public partial class Atmosphere : Node
 			Sky = new Sky { SkyMaterial = _skyMat, ProcessMode = Sky.ProcessModeEnum.Incremental },
 			// Light the scene from the sky itself: ambient and reflections both come from the sky shader.
 			AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-			AmbientLightEnergy = 0.5f,
+			AmbientLightEnergy = 0.38f,
 			ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
 			// Filmic roll-off; the palette pass runs after tonemapping (the canvas reads the tonemapped image).
 			TonemapMode = Godot.Environment.ToneMapper.Filmic,
@@ -50,12 +54,19 @@ public partial class Atmosphere : Node
 			GlowStrength = 0.9f,
 			GlowBloom = 0.0f,
 			GlowHdrThreshold = 1.1f,
+			AdjustmentEnabled = true,
+			AdjustmentContrast = 1.1f,
 			// Distance haze takes its colour from the sky (aerial perspective), plus volumetric scattering near the player.
 			FogEnabled = true,
 			FogLightColor = Palette.Faded,
 			FogDensity = 0.00045f,
 			FogSkyAffect = 0.0f,
 			FogAerialPerspective = 0.45f,
+			// Mist pooled in the basin: ridges rise out of it, the plateau stands above it.
+			// Godot adds density linearly with depth below FogHeight, so keep this tiny: at the basin floor it is
+			// ~0.005/m (about 20% at 50 m, still walkable), but over kilometres of view it builds into layers.
+			FogHeight = 75f,
+			FogHeightDensity = 0.00006f,
 			VolumetricFogEnabled = true,
 			VolumetricFogDensity = 0.0022f,
 			VolumetricFogAlbedo = Palette.Slate,

@@ -11,6 +11,12 @@ uniform float dither_strength : hint_range(0.0, 0.05) = 0.012;
 uniform bool enabled = true;
 uniform bool paper_enabled = true;
 
+// Lens flare (kept very restrained: soft glow + two faint ghosts; no streaks, no dirt, no chromatic fringes).
+// sun_uv is the sun's screen position, sun_visibility 0..1 (in view, not behind terrain), both set from C#.
+uniform vec2 sun_uv = vec2(-10.0);
+uniform float sun_visibility = 0.0;
+uniform float flare_strength : hint_range(0.0, 2.0) = 1.0;
+
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * .1031);
 	p3 += dot(p3, p3.yzx + 33.33);
@@ -58,6 +64,20 @@ void fragment() {
 		vec3 pal_orange = mix(PAL_BURNT, PAL_VIVID, smoothstep(0.45, 0.8, luma(disp)));
 		graded = mix(graded, mix(disp, pal_orange, 0.5), orangeness);
 		disp = mix(disp, graded, grade_amount);
+
+		// lens flare: added in display space after the grade, in palette colours
+		if (sun_visibility > 0.001 && flare_strength > 0.0) {
+			float aspect = (1.0 / SCREEN_PIXEL_SIZE.x) / (1.0 / SCREEN_PIXEL_SIZE.y);
+			vec2 a = vec2(aspect, 1.0);
+			float k = sun_visibility * flare_strength;
+			float dsun = length((SCREEN_UV - sun_uv) * a);
+			disp += PAL_PARCH * (exp(-dsun * 9.0) * 0.22 + exp(-dsun * 2.2) * 0.05) * k;   // veiling glow
+			vec2 axis = vec2(0.5) - sun_uv;                                                // ghosts sit on the line through the centre
+			float g1 = length((SCREEN_UV - (sun_uv + axis * 1.35)) * a);
+			float g2 = length((SCREEN_UV - (sun_uv + axis * 1.9)) * a);
+			disp += mix(PAL_PARCH, PAL_VIVID, 0.35) * smoothstep(0.055, 0.035, g1) * 0.035 * k;
+			disp += PAL_FADED * smoothstep(0.11, 0.07, g2) * 0.025 * k;
+		}
 
 		// static dither in pixel space (no animation)
 		disp += (hash12(floor(FRAGCOORD.xy)) - 0.5) * dither_strength;

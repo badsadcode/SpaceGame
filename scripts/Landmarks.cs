@@ -63,8 +63,8 @@ public static class Landmarks
 			Mesh = new TorusMesh { InnerRadius = R - 46, OuterRadius = R + 46, Rings = 64, RingSegments = 24 },
 			Position = new Vector3(rx, centreY, rz),
 			RotationDegrees = new Vector3(90, 0, 0),
-			// The ring stays burnt orange at any distance (as in the banner): it opts out of the haze.
-			MaterialOverride = new StandardMaterial3D { AlbedoColor = Palette.Burnt.Lerp(Palette.Parchment, 0.12f), Roughness = 1f, DisableFog = true },
+			// Its own lighter, warmer haze (see landmark.gdshader): in the atmosphere, but still orange.
+			MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/landmark.gdshader") },
 		});
 		var island = new Node3D { Position = new Vector3(rx + 20, centreY + 30, rz - 30) };
 		parent.AddChild(island);

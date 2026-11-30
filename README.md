@@ -14,10 +14,13 @@ a small test landscape and judge the look.
 |---|---|
 | W A S D | Walk |
 | Shift | Sprint |
+| Space | Jump (small hop) |
 | Mouse | Look |
 | Esc | Release / capture the mouse |
 | F1 | Toggle the palette + paper post-processing (before/after) |
 | F2 | Toggle only the paper texture |
+| F3 | Toggle depth of field |
+| F4 | Toggle lens flare |
 
 ## Running
 

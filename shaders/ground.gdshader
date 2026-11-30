@@ -14,7 +14,18 @@ float vnoise(vec2 p) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vdist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz); }
+// Far mesh only: vertices strictly inside the near patch drop far below it, so the detailed patch shows there.
+uniform vec2 hole_centre = vec2(0.0);
+uniform float hole_half = 0.0;
+
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (hole_half > 0.0 && all(lessThan(abs(wp.xz - hole_centre), vec2(hole_half)))) {
+		VERTEX.y -= 300.0;
+		wp.y -= 300.0;
+	}
+	vdist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+}
 
 void fragment() {
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);

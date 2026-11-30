@@ -18,3 +18,4 @@ planet is a sky-shader disc (no parallax); ground is still flat and featureless.
 - `sun_4deg_top_22deg_bottom.png` - time-of-day comparison (`--sun=<elevation degrees>`; default is now 12)
 - `vastness_pass1_1080p.png` - 8 km terrain at three scales, ring + floating island (2.4 km), basin slabs (1.3 km), sky-coloured aerial haze, longer/narrower camera
 - `plateau_start_1080p.png` - new start: plateau ~110 m above the basin, cliff edge ahead, walkable slope on the right
+- `playtest1_fixes_*.png` - after the first playtest: terrain detail follows the player (basin shot is 1.8 km out, near the ring), hazed weathered ring, basin mist, restrained sun flare (`--yaw=-44 --pitch=4`), surveyor faces the view
