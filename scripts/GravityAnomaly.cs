@@ -64,8 +64,8 @@ public partial class GravityAnomaly : Node3D
 
 	private readonly List<Piece> _big = new();
 	private readonly List<Piece> _small = new();
-	private MultiMesh? _pebbleMesh;
-	private Transform3D _pebblePartXf;
+	private readonly List<(MultiMesh mm, Transform3D partXf)> _pebbleMeshes = new();
+	private readonly List<(int mesh, int slot)> _pebbleSlots = new();
 	private float _t;
 
 	public override void _EnterTree() => All.Add(this);
@@ -86,28 +86,45 @@ public partial class GravityAnomaly : Node3D
 			// big rocks hover clear of the surveyor's head (their own size counts): you walk under them, never through
 			p.Height = Mathf.Max(rng.RandfRange(2.5f, 7f) * (1f - p.Offset.Length() / Radius * 0.6f), 3.4f + 2.4f * p.Scale);
 			p.Heavy = true;
-			// Procedural chunks, rough all the way round: the kit rocks have flat-cut bottoms made for sitting on the
-			// ground, which look wrong from below. (Unit radius ~1 m, so scale up to kit-rock size.)
-			p.Node = new MeshInstance3D { Mesh = FloatingRockMesh.Get(rng.RandiRange(0, 99)), MaterialOverride = Rocks.MaterialFor(Rocks.Family.CrackedRock) };
-			p.Scale *= 1.8f;
+			// Rounded all the way round (Noor's generator stones, ~0.8-2.7 m): the ground kit's flat-cut bottoms look
+			// wrong from below. Procedural chunks are the fallback if the assets are missing.
+			if (ResourceLoader.Exists("res://assets/floaters/Mossy_forest_stone_01_LOD0.glb"))
+			{
+				p.Scale *= 2.2f;
+				p.Node = Rocks.CreateVisual(rng, p.Scale, Rocks.Family.MossyStone);
+			}
+			else
+			{
+				p.Scale *= 1.8f;
+				p.Node = new MeshInstance3D { Mesh = FloatingRockMesh.Get(rng.RandiRange(0, 99)), MaterialOverride = Rocks.MaterialFor(Rocks.Family.CrackedRock) };
+			}
 			AddChild(p.Node);
 			_big.Add(p);
 		}
 
 		// pebbles: everywhere, lifting more toward the centre (the gradient that sells it)
-		var mat = Rocks.MaterialFor(Rocks.Family.AngularBoulder);
-		_pebblePartXf = Transform3D.Identity;
-		_pebbleMesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = FloatingRockMesh.Get(rng.RandiRange(0, 99)), InstanceCount = Pebbles };
+		// pebbles: three different small stones for variety (procedural chunks if the assets are missing)
+		var kinds = ResourceLoader.Exists("res://assets/floaters/Rock_01_LOD1.glb")
+			? Rocks.SmallMeshes(Rocks.Family.Floater, 3, rng)
+			: new List<(Mesh, Transform3D, Material)> { (FloatingRockMesh.Get(rng.RandiRange(0, 99)), Transform3D.Identity, Rocks.MaterialFor(Rocks.Family.AngularBoulder)) };
+		var counts = new int[kinds.Count];
 		for (int i = 0; i < Pebbles; i++)
 		{
 			var p = NewPiece(rng, Mathf.Sqrt(rng.Randf()));
 			float lift = 1f - p.Offset.Length() / Radius;                  // 0 at the rim, 1 at the centre
-			p.Scale = rng.RandfRange(0.08f, 0.32f);
+			p.Scale = rng.RandfRange(0.25f, 0.8f);                           // the stones are ~0.5-0.8 m: pebbles 12-60 cm
 			p.Height = 0.05f + lift * lift * rng.RandfRange(1f, 5.5f);
 			p.BobAmp *= 0.3f + lift;                                         // rim pebbles barely stir
 			_small.Add(p);
+			int k = rng.RandiRange(0, kinds.Count - 1);
+			_pebbleSlots.Add((k, counts[k]++));
 		}
-		AddChild(new MultiMeshInstance3D { Multimesh = _pebbleMesh, MaterialOverride = mat });
+		for (int k = 0; k < kinds.Count; k++)
+		{
+			var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = kinds[k].Item1, InstanceCount = counts[k] };
+			_pebbleMeshes.Add((mm, kinds[k].Item2));
+			AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = kinds[k].Item3 });
+		}
 
 		AddChild(MakeScar());
 		AddChild(MakeRisingDust());
@@ -208,9 +225,12 @@ public partial class GravityAnomaly : Node3D
 			return new Transform3D(basis.Scaled(Vector3.One * scale), pos);
 		}
 		foreach (var p in _big) p.Node!.Transform = Xf(p, p.Scale);
-		if (_pebbleMesh == null) return;
 		for (int i = 0; i < _small.Count; i++)
-			_pebbleMesh.SetInstanceTransform(i, Xf(_small[i], _small[i].Scale) * _pebblePartXf);
+		{
+			var (mesh, slot) = _pebbleSlots[i];
+			var (mm, partXf) = _pebbleMeshes[mesh];
+			mm.SetInstanceTransform(slot, Xf(_small[i], _small[i].Scale) * partXf);
+		}
 	}
 
 	/// A faint dark disc in the dust: the ground the anomaly has swept clean.

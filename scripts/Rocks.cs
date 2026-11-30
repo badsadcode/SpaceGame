@@ -11,12 +11,14 @@ namespace SpaceGame;
 /// </summary>
 public static class Rocks
 {
-	public enum Family { AngularBoulder, CrackedRock, LayeredSandstone, SchistTor, StonePillar, Scree, SnowyPeak }
+	public enum Family { AngularBoulder, CrackedRock, LayeredSandstone, SchistTor, StonePillar, Scree, SnowyPeak, MossyStone, Floater }
 
 	private static readonly (string file, int variants)[] Files =
 	{
 		("Angular_boulder", 5), ("Cracked_rock", 5), ("Layered_sandstone", 5), ("Schist_tor", 5), ("Stone_pillar", 5),
 		("Scree", 8), ("Snowy_peaks", 5),
+		// rounded all the way round (from Noor's generator): what floats in the gravity anomalies
+		("floaters/Mossy_forest_stone", 10), ("floaters/Rock", 10),
 	};
 
 	// Visibility ranges per LOD (metres). Margins give a little hysteresis so rocks don't flicker at a boundary.
@@ -56,6 +58,8 @@ public static class Rocks
 		Materials[Family.SchistTor] = Mat(Palette.Charcoal, Palette.Petrol.Lerp(Palette.Slate, 0.4f));
 		Materials[Family.StonePillar] = Mat(Palette.Charcoal, Palette.Petrol.Lerp(Palette.Slate, 0.3f));
 		Materials[Family.Scree] = Mat(Palette.Charcoal, Palette.Petrol.Lerp(Palette.Slate, 0.5f));
+		Materials[Family.MossyStone] = Mat(Palette.Charcoal, Palette.Petrol.Lerp(Palette.Slate, 0.45f));
+		Materials[Family.Floater] = Mat(Palette.Charcoal, Palette.Slate);
 
 		var peak = GD.Load<Shader>("res://shaders/peak.gdshader");
 		var peakRock = new ShaderMaterial { Shader = peak };
@@ -72,7 +76,11 @@ public static class Rocks
 			{
 				var variant = new Variant { Family = (Family)f };
 				for (int lod = 0; lod < 3; lod++)
-					variant.Lods[lod] = LoadParts($"res://assets/rocks/{Files[f].file}_0{v}_LOD{lod}.glb");
+					{
+						// files live in assets/rocks unless the name carries its own folder; variants are two digits (_01 ... _10)
+						string file = Files[f].file.Contains('/') ? Files[f].file : "rocks/" + Files[f].file;
+						variant.Lods[lod] = LoadParts($"res://assets/{file}_{v:D2}_LOD{lod}.glb");
+					}
 				// collision hull from the simplest LOD (scree is ankle-high rubble you walk over: no hull)
 				if ((Family)f != Family.Scree)
 				{
@@ -197,6 +205,21 @@ public static class Rocks
 	{
 		EnsureLoaded();
 		return Materials[family];
+	}
+
+	/// Small rock meshes (one per variant, the middle LOD) for pebble MultiMeshes.
+	public static List<(Mesh mesh, Transform3D partXf, Material material)> SmallMeshes(Family family, int count, RandomNumberGenerator rng)
+	{
+		EnsureLoaded();
+		var list = new List<(Mesh, Transform3D, Material)>();
+		var all = Variants[family];
+		int start = rng.RandiRange(0, all.Count - 1);
+		for (int i = 0; i < count; i++)
+		{
+			var part = all[(start + i * 3) % all.Count].Lods[1][0];
+			list.Add((part.Mesh, part.Xf, Materials[family]));
+		}
+		return list;
 	}
 
 	/// A small rock mesh for pebble MultiMeshes: LOD2 of a boulder or cracked rock, its node transform and material.
