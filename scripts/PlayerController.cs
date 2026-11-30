@@ -56,13 +56,17 @@ public partial class PlayerController : CharacterBody3D
 		return holder;
 	}
 
-	/// The generator's helmet glass is a fixed clear material; the design wants a dark visor, so override it here.
+	/// The generator's helmet glass is a fixed clear material; the design wants a dark visor, so replace that surface.
+	/// The GLB is one mesh with one surface per material, so we match on the material name ("Glass").
 	private static void DarkenVisor(Node root)
 	{
+		var visor = new StandardMaterial3D { AlbedoColor = new Color("141B21"), Roughness = 0.3f };
 		foreach (var n in root.FindChildren("*", "MeshInstance3D", true, false))
 		{
-			if (n is MeshInstance3D m && m.Name.ToString().Contains("glass"))
-				m.MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("141B21"), Roughness = 0.3f };
+			if (n is not MeshInstance3D m || m.Mesh == null) continue;
+			for (int i = 0; i < m.Mesh.GetSurfaceCount(); i++)
+				if (m.Mesh.SurfaceGetMaterial(i)?.ResourceName == "Glass")
+					m.SetSurfaceOverrideMaterial(i, visor);
 		}
 	}
 

@@ -24,9 +24,9 @@ void sky() {
 	col = mix(col, lin(PAL_SLATE), smoothstep(0.55, 1.0, h) * 0.85);
 
 	// long, slow cloud bands
-	float band = vnoise(vec2(d.x / max(h + 0.25, 0.1) * 1.4 + TIME * 0.004, h * 18.0));
+	float band = vnoise(vec2(d.x / max(h + 0.25, 0.1) * 0.7 + TIME * 0.004, h * 9.0));
 	float bands = smoothstep(0.55, 0.85, band) * smoothstep(0.02, 0.22, h) * (1.0 - smoothstep(0.35, 0.7, h));
-	col = mix(col, lin(PAL_FADED), bands * 0.55);
+	col = mix(col, mix(lin(PAL_FADED), lin(PAL_PARCH), 0.45), bands * 0.5);
 
 	// subdued sun glow
 	float sd = max(dot(d, normalize(sun_dir)), 0.0);
@@ -44,7 +44,8 @@ void sky() {
 		vec3 pc = mix(lin(PAL_SLATE), lin(PAL_FADED), stripes);
 		float lit = clamp(0.55 + 0.55 * dot(normalize(vec3(q, sqrt(max(1.0 - dot(q, q), 0.0)))), normalize(vec3(0.7, 0.3, 0.6))), 0.0, 1.0);
 		pc = mix(lin(PAL_PETROL), pc, lit);
-		float edge = smoothstep(1.0, 0.94, r);
+		float edge = smoothstep(1.0, 0.992, r);
+		pc *= mix(1.0, 0.72, smoothstep(0.6, 1.0, r)); // gentle limb darkening
 		col = mix(col, pc, edge);
 	}
 	// atmospheric halo around it

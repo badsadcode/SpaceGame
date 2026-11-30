@@ -115,7 +115,7 @@ public partial class Main : Node3D
 			mat.SetShaderParameter("seed", l.seed);
 			AddChild(new MeshInstance3D
 			{
-				Mesh = new QuadMesh { Size = new Vector2(Mathf.Abs(l.z) * 3.2f, 260) },
+				Mesh = new QuadMesh { Size = new Vector2(Mathf.Abs(l.z) * 8f, 260) },
 				MaterialOverride = mat,
 				Position = new Vector3(0, 100, l.z),
 				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
