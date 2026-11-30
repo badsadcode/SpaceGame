@@ -1,0 +1,42 @@
+# Nadir (working title)
+
+A short, quiet 3D walking game about an expedition to an alien world. Third person, stylised like a printed
+1970s science-fiction paperback. By Bad Ideas Works.
+
+> *The universe is under no obligation to explain itself.*
+
+**Status: early visual test build.** There is no story, no puzzles and no save system yet. You can walk around
+a small test landscape and judge the look.
+
+## Controls
+
+| Key | Action |
+|---|---|
+| W A S D | Walk |
+| Shift | Sprint |
+| Mouse | Look |
+| Esc | Release / capture the mouse |
+| F1 | Toggle the palette + paper post-processing (before/after) |
+| F2 | Toggle only the paper texture |
+
+## Running
+
+Unzip the whole folder and run `Nadir.exe`. Keep the `.pck` file and the `data_*` folder next to it.
+Windows 10/11, 64-bit, a GPU with Vulkan support.
+
+## Known limitations
+
+- Performance has not been measured on real hardware. Shadows, volumetric haze and ambient occlusion are all on.
+- Footprints, wind-blown dust, climbing, interactions and the whole story are not implemented yet.
+- There is no sound.
+- Unsigned build: Windows SmartScreen may warn you the first time.
+
+## Building
+
+Godot 4.4.1 (.NET edition) with the .NET 8 SDK. Open `project.godot`, or export the "Windows Desktop" preset.
+CI builds a Windows zip on every push to `main` (Actions tab, "Nadir-windows" artifact).
+
+## Credits and sources
+
+- Character generated with BadCharacters (Bad Ideas Works).
+- All shaders, geometry and the paper texture are generated in code; no third-party art or audio assets yet.

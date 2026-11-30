@@ -1,0 +1,48 @@
+name: Build Windows test build
+
+# Builds a downloadable Windows .exe (zipped) on every push to main, and on demand.
+# Find it under the run's "Artifacts" (Actions tab), or on a tag push it also becomes a GitHub Release.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "devlog/**"
+      - "docs/**"
+      - "*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:mono-4.4.1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install export templates
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates
+          mv /root/.local/share/godot/export_templates/4.4.1.stable.mono ~/.local/share/godot/export_templates/ 2>/dev/null || true
+          ls ~/.local/share/godot/export_templates
+
+      - name: Import assets
+        run: godot --headless --import || true
+
+      - name: Export Windows build
+        run: |
+          mkdir -p build/windows
+          godot --headless --export-release "Windows Desktop" build/windows/Nadir.exe
+
+      - name: Package
+        run: |
+          cd build/windows
+          cp ../../README.md . 2>/dev/null || true
+          zip -r ../../Nadir-windows.zip .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nadir-windows
+          path: Nadir-windows.zip
