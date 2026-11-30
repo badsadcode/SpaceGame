@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "name": "SpaceDude",
+  "seed": 1001,
+  "style": "brick",
+  "theme": "scifi",
+  "body": {
+    "race": "human",
+    "shape": {
+      "shoulderJoints": 1,
+      "hipJoints": 0.35
+    },
+    "height": 1.721,
+    "gender": 0.05,
+    "muscle": 0.503,
+    "fat": 0.499,
+    "headScale": 0.987,
+    "roundness": 0,
+    "legLength": -0.123,
+    "skin": "#f3d2b8"
+  },
+  "face": {
+    "eyes": "square",
+    "iris": "#6b4a2a",
+    "mouth": "line",
+    "brows": "none",
+    "browColor": "#1a1a1a",
+    "blush": false,
+    "nose": false,
+    "ears": true
+  },
+  "outfit": {
+    "hair": {
+      "id": "none",
+      "color": "#3b2414",
+      "color2": "#3b2414"
+    },
+    "beard": {
+      "id": "none",
+      "color": "#3b2414",
+      "color2": "#3b2414"
+    },
+    "head": {
+      "id": "spacehelm",
+      "color": "#e8eaed",
+      "color2": "#00d0ff"
+    },
+    "mask": {
+      "id": "none",
+      "color": "#3a6ea5",
+      "color2": "#ff6a00"
+    },
+    "top": {
+      "id": "suit",
+      "color": "#8b2635",
+      "color2": "#ff2e88"
+    },
+    "bottom": {
+      "id": "suit",
+      "color": "#8b2635",
+      "color2": "#a6ff00"
+    },
+    "legs": {
+      "id": "none",
+      "color": "#e8eaed",
+      "color2": "#00d0ff"
+    },
+    "feet": {
+      "id": "sneakers",
+      "color": "#2f4f4f",
+      "color2": "#ff6a00"
+    },
+    "hands": {
+      "id": "gloves",
+      "color": "#26292e",
+      "color2": "#ff6a00"
+    },
+    "armor": {
+      "id": "none",
+      "color": "#3a6ea5",
+      "color2": "#a6ff00"
+    },
+    "belt": {
+      "id": "belt",
+      "color": "#26292e",
+      "color2": "#a6ff00"
+    },
+    "back": {
+      "id": "jetpack",
+      "color": "#8b2635",
+      "color2": "#ff6a00"
+    },
+    "neck": {
+      "id": "none",
+      "color": "#2f4f4f",
+      "color2": "#ff2e88"
+    },
+    "prop": {
+      "id": "none",
+      "color": "#7a5532",
+      "color2": "#555a60"
+    }
+  },
+  "rig": {
+    "restPose": "T"
+  },
+  "mesh": {
+    "detail": "medium",
+    "shading": "smooth",
+    "morphs": true
+  },
+  "attachments": []
+}
