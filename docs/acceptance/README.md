@@ -26,3 +26,4 @@ planet is a sky-shader disc (no parallax); ground is still flat and featureless.
 - `anomaly_*.png` - gravity anomalies: floating rocks/pebbles (gradient toward the centre), opening view and close-up
 - `anomaly_allround_rocks.png` - anomaly pieces as procedural all-round chunks (kit rocks have flat bottoms); stand-in until Noor's generator rocks arrive
 - `anomaly_noor_floaters.png` - anomaly rocks are now Noor's rounded generator stones (Mossy_forest_stone big, Rock pebbles)
+- `crag_in_terrain.png` - crags now rise out of terrain mounds (--crag=0); `floaters_lighter.png` - floating stones in a lighter range with underside bounce

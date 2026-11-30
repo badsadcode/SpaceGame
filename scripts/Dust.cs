@@ -34,6 +34,8 @@ public partial class Dust : Node3D
 	private GpuParticles3D[] _puffs = null!;
 	private int _nextPuff;
 	private GpuParticles3D _gustDust = null!;
+	private GpuParticles3D[] _trickles = null!;
+	private int _nextTrickle;
 
 	public override void _Ready()
 	{
@@ -48,6 +50,8 @@ public partial class Dust : Node3D
 		var soft = SoftDotTexture();
 		_puffs = new GpuParticles3D[6];
 		for (int i = 0; i < _puffs.Length; i++) { _puffs[i] = MakePuff(soft); AddChild(_puffs[i]); }
+		_trickles = new GpuParticles3D[4];
+		for (int i = 0; i < _trickles.Length; i++) { _trickles[i] = MakeTrickle(soft); AddChild(_trickles[i]); }
 		_gustDust = MakeGustDust(soft);
 		AddChild(_gustDust);
 
@@ -128,11 +132,40 @@ public partial class Dust : Node3D
 	private void OnFootstep(Vector3 pos, Vector3 forward, float strength)
 	{
 		StampFootprint(new Vector2(pos.X, pos.Z), new Vector2(forward.X, forward.Z).Normalized(), strength);
+		SandSlip(pos, strength);
 		var puff = _puffs[_nextPuff];
 		_nextPuff = (_nextPuff + 1) % _puffs.Length;
 		puff.GlobalPosition = pos + Vector3.Up * 0.05f;
 		puff.AmountRatio = Mathf.Clamp(strength, 0.3f, 1f);
 		puff.Restart();
+	}
+
+	/// On a slope, a step disturbs the dust: the print smears a little downhill into a short slide mark, and a trickle
+	/// of grains runs down the slope for a second. On flat ground nothing slips.
+	private void SandSlip(Vector3 pos, float strength)
+	{
+		var gradient = new Vector2(Terrain.HeightAt(pos.X + 0.5f, pos.Z) - Terrain.HeightAt(pos.X - 0.5f, pos.Z),
+			Terrain.HeightAt(pos.X, pos.Z + 0.5f) - Terrain.HeightAt(pos.X, pos.Z - 0.5f));   // rise per metre
+		float slope = gradient.Length();
+		float slip = Mathf.Clamp((slope - 0.18f) / 0.5f, 0f, 1f);                        // from ~10 degrees up
+		if (slip <= 0f) return;
+		var downhill = -gradient / slope;
+		// slide mark: shallower stamps trailing downhill
+		var at = new Vector2(pos.X, pos.Z);
+		for (int i = 1; i <= 4; i++)
+			StampFootprint(at + downhill * (0.09f * i * (0.6f + slip)), downhill, strength * slip * (0.55f - i * 0.11f));
+		// trickle of grains
+		var t = _trickles[_nextTrickle];
+		_nextTrickle = (_nextTrickle + 1) % _trickles.Length;
+		t.GlobalPosition = pos + Vector3.Up * 0.04f;
+		var dir3 = new Vector3(downhill.X, -slope, downhill.Y).Normalized();
+		if (t.ProcessMaterial is ParticleProcessMaterial pm)
+		{
+			pm.Direction = dir3;
+			pm.Gravity = dir3 * 1.5f;
+		}
+		t.AmountRatio = slip;
+		t.Restart();
 	}
 
 	/// Oval boot print, ~28 x 12 cm, aligned with the walking direction. Takes the max with what's there,
@@ -215,6 +248,32 @@ public partial class Dust : Node3D
 		},
 		DrawPass1 = new QuadMesh { Size = new Vector2(0.38f, 0.38f), Material = DustMaterial(soft) },
 		VisibilityAabb = new Aabb(new Vector3(-2, -1, -2), new Vector3(4, 3, 4)),
+	};
+
+	/// A short trickle of grains sliding down a slope from a footstep.
+	private static GpuParticles3D MakeTrickle(Texture2D soft) => new()
+	{
+		Amount = 18,
+		Lifetime = 1.2,
+		OneShot = true,
+		Explosiveness = 0.6f,
+		Emitting = false,
+		ProcessMaterial = new ParticleProcessMaterial
+		{
+			EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Sphere,
+			EmissionSphereRadius = 0.12f,
+			Spread = 18f,
+			InitialVelocityMin = 0.2f,
+			InitialVelocityMax = 0.6f,
+			DampingMin = 0.4f,
+			DampingMax = 0.9f,
+			ScaleMin = 0.6f,
+			ScaleMax = 1.3f,
+			Color = Palette.Petrol.Lerp(Palette.Slate, 0.6f),
+			ColorRamp = FadeRamp(0.7f),
+		},
+		DrawPass1 = new QuadMesh { Size = new Vector2(0.035f, 0.035f), Material = DustMaterial(soft) },
+		VisibilityAabb = new Aabb(new Vector3(-2, -2, -2), new Vector3(4, 4, 4)),
 	};
 
 	/// Blown grit: many small specks racing low over the ground during gusts, emitted upwind of the player.

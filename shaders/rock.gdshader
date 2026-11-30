@@ -10,6 +10,7 @@ uniform vec3 dark : source_color = vec3(0.078, 0.106, 0.129);
 uniform vec3 light : source_color = vec3(0.322, 0.400, 0.427);
 uniform float strata = 0.0;        // 0..1, layered sandstone uses it
 uniform float strata_scale = 3.0;  // bands per metre (world space, so scaled rocks keep sensible layers)
+uniform float underside_bounce = 0.0;  // floating rocks: warm light reflected up from the sunlit dust below
 
 varying vec3 wp;
 varying vec3 wn;
@@ -54,4 +55,8 @@ void fragment() {
 	ALBEDO = pow(c, vec3(2.2));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.15;
+	// Undersides of floating rocks face only the ground; real stone there catches light bounced off the dust.
+	// (SSIL can't supply it: the lit ground under a rock is usually off screen.)
+	float down = smoothstep(0.0, -0.8, n_w.y);
+	EMISSION = pow(mix(PAL_SLATE, PAL_PARCH, 0.3), vec3(2.2)) * down * underside_bounce * 0.35;
 }

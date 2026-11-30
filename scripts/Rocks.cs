@@ -44,12 +44,13 @@ public static class Rocks
 	{
 		if (Variants.Count > 0) return;
 		var shader = GD.Load<Shader>("res://shaders/rock.gdshader");
-		ShaderMaterial Mat(Color dark, Color light, float strata = 0f)
+		ShaderMaterial Mat(Color dark, Color light, float strata = 0f, float underside = 0f)
 		{
 			var m = new ShaderMaterial { Shader = shader };
 			m.SetShaderParameter("dark", dark);
 			m.SetShaderParameter("light", light);
 			m.SetShaderParameter("strata", strata);
+			m.SetShaderParameter("underside_bounce", underside);
 			return m;
 		}
 		Materials[Family.AngularBoulder] = Mat(Palette.Charcoal, Palette.Slate);
@@ -58,16 +59,15 @@ public static class Rocks
 		Materials[Family.SchistTor] = Mat(Palette.Charcoal, Palette.Petrol.Lerp(Palette.Slate, 0.4f));
 		Materials[Family.StonePillar] = Mat(Palette.Charcoal, Palette.Petrol.Lerp(Palette.Slate, 0.3f));
 		Materials[Family.Scree] = Mat(Palette.Charcoal, Palette.Petrol.Lerp(Palette.Slate, 0.5f));
-		Materials[Family.MossyStone] = Mat(Palette.Charcoal, Palette.Petrol.Lerp(Palette.Slate, 0.45f));
-		Materials[Family.Floater] = Mat(Palette.Charcoal, Palette.Slate);
+		// Floating stones: a lighter stone range than the ground rocks (they are mostly seen from below, against the
+		// sky, where a dark range read as black) plus light bounced up from the dust onto their undersides.
+		Materials[Family.MossyStone] = Mat(Palette.Petrol, Palette.Faded, underside: 1f);
+		Materials[Family.Floater] = Mat(Palette.Petrol, Palette.Faded.Lerp(Palette.Slate, 0.3f), underside: 1f);
 
-		var peak = GD.Load<Shader>("res://shaders/peak.gdshader");
-		var peakRock = new ShaderMaterial { Shader = peak };
-		peakRock.SetShaderParameter("base_color", Palette.Slate.Lerp(Palette.Petrol, 0.35f));
-		Materials[Family.SnowyPeak] = peakRock;
-		var snow = new ShaderMaterial { Shader = peak };
-		snow.SetShaderParameter("base_color", Palette.Parchment);   // the palette has no white: snow is parchment
-		_snow = snow;
+		// The crags use the ordinary rock shader (same fog and dust as the terrain, so they sit in the same air), and
+		// their "snow" surface becomes plain rock: pale caps made them read as a different material, glued on.
+		Materials[Family.SnowyPeak] = Mat(Palette.Charcoal, Palette.Petrol.Lerp(Palette.Slate, 0.5f));
+		_snow = Materials[Family.SnowyPeak];
 
 		for (int f = 0; f < Files.Length; f++)
 		{
@@ -81,11 +81,13 @@ public static class Rocks
 						string file = Files[f].file.Contains('/') ? Files[f].file : "rocks/" + Files[f].file;
 						variant.Lods[lod] = LoadParts($"res://assets/{file}_{v:D2}_LOD{lod}.glb");
 					}
-				// collision hull from the simplest LOD (scree is ankle-high rubble you walk over: no hull)
+				// Exact (concave) collision from the middle LOD: a convex hull filled every dent and overhang, so you bumped
+				// into air beside rocks and stood on invisible lumps. Static rocks can afford a trimesh; it is shared per variant.
+				// (Scree is ankle-high rubble you walk over: no collision.)
 				if ((Family)f != Family.Scree)
 				{
-					variant.Hull = variant.Lods[2][0].Mesh.CreateConvexShape(true, true);
-					variant.HullXf = variant.Lods[2][0].Xf;
+					variant.Hull = variant.Lods[1][0].Mesh.CreateTrimeshShape();
+					variant.HullXf = variant.Lods[1][0].Xf;
 				}
 				list.Add(variant);
 			}
@@ -325,21 +327,24 @@ public static class Rocks
 		}
 	}
 
-	/// Craggy hills in the basin, 0.5-2.2 km out: Tom's snowy peaks scaled 18-40x (roughly 70-170 m tall).
-	/// (At 100x+ as true mountains their chunky shape read as floating blocks; at this scale it reads as crags.)
-	/// Parchment "snow" reads as pale mineral crust. Their own lighter haze, no shadows (too far to matter).
+	/// Craggy hills in the basin, at Terrain.Crags (the terrain already rises into a mound under each): Tom's snowy
+	/// peaks scaled 18-40x, sunk well into their mound, with a scree apron at the foot so rock and ground meet.
 	private static void BuildPeaks(Node3D root, RandomNumberGenerator rng)
 	{
 		var ranges = new (float, float)[] { (0f, 700f), (700f, 1800f), (1800f, 20000f) };
-		for (int i = 0; i < 16; i++)
+		foreach (var c in Terrain.Crags)
 		{
-			float a = rng.RandfRange(-1.5f, 1.5f);
-			float r = rng.RandfRange(500f, 2200f);
-			float x = Mathf.Sin(a) * r, z = -Mathf.Cos(a) * r - 60f;
-			if (Terrain.PlateauFactor(x, z) > 0.1f) continue;
-			float scale = rng.RandfRange(18f, 40f);
-			Place(root, Pick(rng, Family.SnowyPeak), x, z, scale, rng, collide: true, lodRanges: ranges,
-				sinkOverride: scale * 0.3f, widen: rng.RandfRange(1.1f, 1.7f));
+			Place(root, Pick(rng, Family.SnowyPeak), c.X, c.Z, c.Scale, rng, collide: true, lodRanges: ranges,
+				sinkOverride: c.Scale * 0.45f, widen: c.Widen);
+			// talus around the base: big scree fields where the crag meets the mound
+			int aprons = rng.RandiRange(5, 8);
+			for (int i = 0; i < aprons; i++)
+			{
+				float a = rng.RandfRange(0, Mathf.Tau);
+				float d = c.Footprint * rng.RandfRange(0.55f, 0.95f);
+				Place(root, Pick(rng, Family.Scree), c.X + Mathf.Cos(a) * d, c.Z + Mathf.Sin(a) * d, c.Scale * rng.RandfRange(0.18f, 0.3f), rng,
+					collide: false, alignToGround: true, lodRanges: ranges);
+			}
 		}
 		// peaks are far away: no shadows at all (the LOD loop only disables them for LOD2)
 		foreach (var n in root.FindChildren("*", "MeshInstance3D", true, false))

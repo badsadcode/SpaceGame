@@ -60,6 +60,42 @@ public partial class Terrain : Node3D
 		return onTop * bounds;
 	}
 
+	/// Where the big basin crags stand. Shared by the terrain (which rises into a broad mound under each, so the crag
+	/// reads as bedrock breaking through instead of a rock glued onto a dune) and by Rocks, which places the crag meshes.
+	public readonly record struct Crag(float X, float Z, float Scale, float Widen, float Footprint);
+
+	public static readonly Crag[] Crags = MakeCrags();
+
+	private static Crag[] MakeCrags()
+	{
+		var rng = new RandomNumberGenerator { Seed = 4242 };
+		var list = new System.Collections.Generic.List<Crag>();
+		for (int i = 0; i < 16; i++)
+		{
+			float a = rng.RandfRange(-1.5f, 1.5f), r = rng.RandfRange(500f, 2200f);
+			float x = Mathf.Sin(a) * r, z = -Mathf.Cos(a) * r - 60f;
+			float scale = rng.RandfRange(18f, 40f), widen = rng.RandfRange(1.1f, 1.7f);
+			if (PlateauFactor(x, z) > 0.1f) continue;
+			list.Add(new Crag(x, z, scale, widen, 2.1f * scale * widen));   // the kit's peaks are ~4 m across
+		}
+		return list.ToArray();
+	}
+
+	/// A broad rise of ground under each crag: full height out to ~half its footprint, fading by ~2.4 footprints.
+	private static float CragMounds(float x, float z)
+	{
+		float h = 0f;
+		foreach (var c in Crags)
+		{
+			float dx = x - c.X, dz = z - c.Z;
+			float far = c.Footprint * 2.4f;
+			if (dx * dx + dz * dz > far * far) continue;
+			float d = Mathf.Sqrt(dx * dx + dz * dz);
+			h = Mathf.Max(h, c.Scale * 1.1f * Mathf.SmoothStep(far, c.Footprint * 0.5f, d));
+		}
+		return h;
+	}
+
 	public static float HeightAt(float x, float z)
 	{
 		float dist = Mathf.Sqrt(x * x + z * z);
@@ -84,7 +120,7 @@ public partial class Terrain : Node3D
 		float flat = 0f;
 		foreach (var (c, r) in Pads)
 			flat = Mathf.Max(flat, 1f - Mathf.SmoothStep(r * 0.6f, r * 1.8f, new Vector2(x, z).DistanceTo(c)));
-		float h = plateau * (PlateauHeight + PlateauTilt(x, z)) + detail * (1f - flat);
+		float h = plateau * (PlateauHeight + PlateauTilt(x, z)) + detail * (1f - flat) + CragMounds(x, z);
 
 		float edge = Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) / FarHalf;
 		return h * (1f - Mathf.SmoothStep(0.7f, 1f, edge));

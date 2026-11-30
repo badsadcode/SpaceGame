@@ -52,7 +52,7 @@ void fragment() {
 		print_depth = texture(trail_tex, tuv).r;
 		float dx = texture(trail_tex, tuv + vec2(px, 0.0)).r - texture(trail_tex, tuv - vec2(px, 0.0)).r;
 		float dz = texture(trail_tex, tuv + vec2(0.0, px)).r - texture(trail_tex, tuv - vec2(0.0, px)).r;
-		pn = normalize(pn + vec3(dx, 0.0, dz) * 1.6);
+		pn = normalize(pn + vec3(dx, 0.0, dz) * 0.6);   // gentle: a stronger tilt read as bright blobs
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(pn, 0.0)).xyz);
 
@@ -68,7 +68,7 @@ void fragment() {
 	c = mix(c, PAL_PETROL, steep * 0.7);
 
 	// pressed dust is darker and smoother
-	c *= 1.0 - print_depth * 0.28;
+	c *= 1.0 - print_depth * 0.18;
 
 	// Drifting dust streaks: faint pale bands sliding downwind, only near the player and only in gusts.
 	vec2 q = vec2(dot(wp.xz, wd), dot(wp.xz, vec2(-wd.y, wd.x)));
