@@ -4,7 +4,7 @@ shader_type spatial;
 #include "palette.gdshaderinc"
 
 uniform vec3 base_color : source_color = vec3(0.725, 0.302, 0.125);
-uniform float haze_density = 0.00011;   // about a quarter of the world fog: present but lighter
+uniform float haze_density = 0.00016;   // near the world haze at its distance (sits at its real depth) but a touch clearer
 varying vec3 wp;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -27,5 +27,6 @@ void fragment() {
 	float d = length(VERTEX);
 	float amount = 1.0 - exp(-d * haze_density);
 	// haze toward a warm parchment: keeps the orange reading as orange through the grade
-	FOG = vec4(pow(mix(PAL_PARCH, PAL_FADED, 0.25), vec3(2.2)), amount);
+	// warm haze (parchment with a little burnt orange) so the ring stays orange through the palette grade
+	FOG = vec4(pow(mix(PAL_PARCH, PAL_BURNT, 0.18), vec3(2.2)), amount);
 }

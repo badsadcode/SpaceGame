@@ -54,24 +54,67 @@ public static class Landmarks
 			});
 		}
 
-		// the ring: upright torus about 840 m across, partly buried; the island hangs in its opening
-		const float R = 420f;
-		float rx = -380, rz = -2350;
+		// the ring: a built structure, not a smooth torus (that read as CG pasted onto the sky)
+		const float R = Terrain.RingRadius;
+		float rx = Terrain.RingXZ.X, rz = Terrain.RingXZ.Y;
 		float centreY = Terrain.HeightAt(rx, rz) + R * 0.6f;
-		parent.AddChild(new MeshInstance3D
-		{
-			Mesh = new TorusMesh { InnerRadius = R - 46, OuterRadius = R + 46, Rings = 64, RingSegments = 24 },
-			Position = new Vector3(rx, centreY, rz),
-			RotationDegrees = new Vector3(90, 0, 0),
-			// Its own lighter, warmer haze (see landmark.gdshader): in the atmosphere, but still orange.
-			MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/landmark.gdshader") },
-		});
+		BuildRing(parent, new Vector3(rx, centreY, rz), R, rng);
 		var island = new Node3D { Position = new Vector3(rx + 20, centreY + 30, rz - 30) };
 		parent.AddChild(island);
 		island.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 130, BottomRadius = 0, Height = 120, RadialSegments = 10 }, Position = new Vector3(0, -60, 0), MaterialOverride = Palette.Matte(Palette.Petrol) });
 		island.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(34, 13, 20) }, Position = new Vector3(-26, 6, 0), MaterialOverride = Palette.Matte(Palette.Burnt) });
 		island.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 1.2f, BottomRadius = 1.2f, Height = 52 }, Position = new Vector3(-8, 26, 5), MaterialOverride = Palette.Matte(Palette.Petrol) });
 		island.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 18, Height = 28 }, Position = new Vector3(52, 12, -12), MaterialOverride = Palette.Matte(Palette.Charcoal) });
+	}
+
+	/// The ring: ~56 massive stone segments with a flat rectangular section (as in the banner), hairline gaps, slight
+	/// misalignment, a few broken pieces and one missing; two half-buried footings where it meets the ground, which
+	/// itself rises into mounds there (Terrain.RingMounds), with rubble around them.
+	private static void BuildRing(Node3D parent, Vector3 centre, float r, RandomNumberGenerator rng)
+	{
+		var ring = new Node3D { Name = "Ring", Position = centre };
+		parent.AddChild(ring);
+		var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/landmark.gdshader") };
+		const int segments = 56;
+		const float radial = 88f, depth = 64f;           // the band's width (in the ring's plane) and its thickness
+		float arc = Mathf.Tau * r / segments;
+		int missing = rng.RandiRange(8, 12);              // one segment gone, up on the left shoulder
+		for (int i = 0; i < segments; i++)
+		{
+			if (i == missing) continue;
+			float a = (i + 0.5f) / segments * Mathf.Tau;
+			var dir = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+			var pos = dir * (r + rng.RandfRange(-2.5f, 2.5f)) + new Vector3(0, 0, rng.RandfRange(-3f, 3f));
+			if (centre.Y + pos.Y < Terrain.HeightAt(centre.X + pos.X, centre.Z) - radial) continue;   // buried
+			bool broken = rng.Randf() < 0.06f;
+			float length = arc * (broken ? rng.RandfRange(0.45f, 0.7f) : 0.975f);   // 2.5% gaps between blocks
+			var basis = new Basis(Vector3.Back, a + Mathf.Pi / 2f) * Basis.FromEuler(new Vector3(rng.RandfRange(-0.02f, 0.02f), rng.RandfRange(-0.02f, 0.02f), 0));
+			ring.AddChild(new MeshInstance3D
+			{
+				Mesh = new BoxMesh { Size = new Vector3(length, radial * (broken ? rng.RandfRange(0.7f, 0.9f) : 1f), depth) },
+				Transform = new Transform3D(basis, pos),
+				MaterialOverride = mat,
+				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,   // 2+ km out: beyond the shadow range anyway
+			});
+		}
+
+		// footings: stepped, half-buried blocks under each foot of the ring
+		foreach (var fx in Terrain.RingFeetX)
+		{
+			float gy = Terrain.HeightAt(fx, centre.Z);
+			for (int step = 0; step < 3; step++)
+			{
+				float w = 190f - step * 45f, h = 30f;
+				parent.AddChild(new MeshInstance3D
+				{
+					Mesh = new BoxMesh { Size = new Vector3(w, h, w * 0.75f) },
+					Position = new Vector3(fx + rng.RandfRange(-4, 4), gy - 6f + step * (h - 4f), centre.Z + rng.RandfRange(-4, 4)),
+					RotationDegrees = new Vector3(0, rng.RandfRange(-4, 4), 0),
+					MaterialOverride = mat,
+					CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+				});
+			}
+		}
 	}
 
 	/// Squat brutalist shelter, a dish and a mast: the near orange landmark.

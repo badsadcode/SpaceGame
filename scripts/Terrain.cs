@@ -64,6 +64,24 @@ public partial class Terrain : Node3D
 	/// reads as bedrock breaking through instead of a rock glued onto a dune) and by Rocks, which places the crag meshes.
 	public readonly record struct Crag(float X, float Z, float Scale, float Widen, float Footprint);
 
+	/// The banner's ring: centre (x, z) and radius. Its centre stands 0.6 R above the ground, so it meets the ground
+	/// at x = centre +- 0.8 R. The terrain rises into a mound under each foot (see RingMounds).
+	public static readonly Vector2 RingXZ = new(-380f, -2350f);
+	public const float RingRadius = 420f;
+	public static readonly float[] RingFeetX = { RingXZ.X - 0.8f * RingRadius, RingXZ.X + 0.8f * RingRadius };
+
+	private static float RingMounds(float x, float z)
+	{
+		float h = 0f;
+		foreach (var fx in RingFeetX)
+		{
+			float dx = x - fx, dz = z - RingXZ.Y;
+			if (dx * dx + dz * dz > 330f * 330f) continue;
+			h = Mathf.Max(h, 48f * Mathf.SmoothStep(330f, 70f, Mathf.Sqrt(dx * dx + dz * dz)));
+		}
+		return h;
+	}
+
 	public static readonly Crag[] Crags = MakeCrags();
 
 	private static Crag[] MakeCrags()
@@ -120,7 +138,7 @@ public partial class Terrain : Node3D
 		float flat = 0f;
 		foreach (var (c, r) in Pads)
 			flat = Mathf.Max(flat, 1f - Mathf.SmoothStep(r * 0.6f, r * 1.8f, new Vector2(x, z).DistanceTo(c)));
-		float h = plateau * (PlateauHeight + PlateauTilt(x, z)) + detail * (1f - flat) + CragMounds(x, z);
+		float h = plateau * (PlateauHeight + PlateauTilt(x, z)) + detail * (1f - flat) + Mathf.Max(CragMounds(x, z), RingMounds(x, z));
 
 		float edge = Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) / FarHalf;
 		return h * (1f - Mathf.SmoothStep(0.7f, 1f, edge));
