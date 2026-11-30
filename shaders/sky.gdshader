@@ -1,0 +1,56 @@
+shader_type sky;
+// Parchment sky with slow cloud bands and one immense neighbouring planet.
+// Colours here are in linear space inside the sky shader, so convert the sRGB palette first.
+#include "palette.gdshaderinc"
+
+uniform vec3 planet_dir = vec3(-0.50, 0.30, -0.81);
+uniform float planet_radius : hint_range(0.05, 0.8) = 0.34;
+uniform vec3 sun_dir = vec3(0.55, 0.22, -0.8);
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+
+void sky() {
+	vec3 d = normalize(EYEDIR);
+	float h = d.y;
+
+	// base: faded haze at the horizon, parchment glow above, petrol toward the zenith
+	vec3 col = mix(lin(PAL_FADED), lin(PAL_PARCH), smoothstep(-0.02, 0.28, h));
+	col = mix(col, lin(PAL_SLATE), smoothstep(0.55, 1.0, h) * 0.85);
+
+	// long, slow cloud bands
+	float band = vnoise(vec2(d.x / max(h + 0.25, 0.1) * 1.4 + TIME * 0.004, h * 18.0));
+	float bands = smoothstep(0.55, 0.85, band) * smoothstep(0.02, 0.22, h) * (1.0 - smoothstep(0.35, 0.7, h));
+	col = mix(col, lin(PAL_FADED), bands * 0.55);
+
+	// subdued sun glow
+	float sd = max(dot(d, normalize(sun_dir)), 0.0);
+	col += lin(PAL_PARCH) * pow(sd, 90.0) * 0.35;
+
+	// the neighbouring planet: banded disc, lit from the sun side, swallowed at the limb
+	vec3 pdir = normalize(planet_dir);
+	float ang = acos(clamp(dot(d, pdir), -1.0, 1.0));
+	if (ang < planet_radius) {
+		float r = ang / planet_radius;
+		vec3 up = normalize(cross(pdir, vec3(0, 1, 0)));
+		vec3 vv = cross(up, pdir);
+		vec2 q = vec2(dot(d - pdir, up), dot(d - pdir, vv)) / planet_radius;
+		float stripes = vnoise(vec2(q.y * 9.0 + vnoise(q * 3.0) * 1.6, 0.5));
+		vec3 pc = mix(lin(PAL_SLATE), lin(PAL_FADED), stripes);
+		float lit = clamp(0.55 + 0.55 * dot(normalize(vec3(q, sqrt(max(1.0 - dot(q, q), 0.0)))), normalize(vec3(0.7, 0.3, 0.6))), 0.0, 1.0);
+		pc = mix(lin(PAL_PETROL), pc, lit);
+		float edge = smoothstep(1.0, 0.94, r);
+		col = mix(col, pc, edge);
+	}
+	// atmospheric halo around it
+	col = mix(col, lin(PAL_PARCH), smoothstep(planet_radius * 1.5, planet_radius, ang) * 0.12);
+
+	// hide everything below the horizon with ground haze so no seam shows
+	col = mix(col, lin(PAL_SLATE), smoothstep(0.0, -0.05, h));
+	COLOR = col;
+}
