@@ -23,6 +23,10 @@ a small test landscape and judge the look.
 | F3 | Toggle depth of field |
 | F4 | Toggle lens flare |
 
+## Things to find
+
+- **Gravity anomalies**: rocks and pebbles hang in the air and drift. Walk in and jump: gravity is weaker there.
+
 ## Running
 
 Unzip the whole folder and run `Nadir.exe`. Keep the `.pck` file and the `data_*` folder next to it.

@@ -55,6 +55,7 @@ public partial class Main : Node3D
 		Landmarks.BuildHorizon(this);
 		Landmarks.BuildShelter(this, Terrain.StationXZ);
 		Rocks.Build(this, Terrain.SpawnXZ, Terrain.StationXZ);
+		BuildAnomalies();
 
 		AddChild(player);
 		_player = player;
@@ -70,6 +71,23 @@ public partial class Main : Node3D
 			Input.MouseMode = Input.MouseModeEnum.Visible;
 			player.SetLook(Mathf.DegToRad(shotYaw), Mathf.DegToRad(shotPitch)); // default: out and slightly down over the basin
 		}
+	}
+
+	/// Gravity anomalies: one on the plateau, visible from the start; the rest out in the basin, by the slabs and
+	/// toward the ring (the floating island is the biggest one of all, and these hint at it).
+	private void BuildAnomalies()
+	{
+		var sp = Terrain.SpawnXZ;
+		(Vector2 at, float radius, int big, int pebbles)[] sites =
+		{
+			(sp + new Vector2(-17f, -19f), 11f, 4, 120),  // plateau: in the left of the opening view, against the basin
+			(new Vector2(110f, -190f), 16f, 6, 160),      // on the way down the slope
+			(new Vector2(330f, -1180f), 22f, 8, 200),     // by the slabs
+			(new Vector2(-300f, -2000f), 26f, 9, 220),    // under the ring
+		};
+		ulong seed = 11;
+		foreach (var (at, r, big, peb) in sites)
+			AddChild(new GravityAnomaly { Position = new Vector3(at.X, 0, at.Y), Radius = r, BigRocks = big, Pebbles = peb, Seed = seed++ });
 	}
 
 	public override void _Process(double delta)

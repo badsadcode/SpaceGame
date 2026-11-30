@@ -165,6 +165,42 @@ public static class Rocks
 		parent.AddChild(rock);
 	}
 
+	/// A rock's visual only (all three LODs on their ranges, no collision): for things that move, like the
+	/// floating rocks of a gravity anomaly. Scale is applied by the caller's transform, not here.
+	public static Node3D CreateVisual(RandomNumberGenerator rng, float scaleHint, params Family[] families)
+	{
+		EnsureLoaded();
+		var v = Pick(rng, families);
+		var node = new Node3D();
+		for (int lod = 0; lod < 3; lod++)
+			foreach (var part in v.Lods[lod])
+			{
+				var mi = new MeshInstance3D
+				{
+					Mesh = part.Mesh,
+					Transform = part.Xf,
+					VisibilityRangeBegin = LodRanges[lod].begin,
+					VisibilityRangeBeginMargin = lod == 0 ? 0f : LodMargin,
+					VisibilityRangeEnd = LodRanges[lod].end * Mathf.Max(1f, scaleHint),
+					VisibilityRangeEndMargin = LodMargin,
+					CastShadow = lod == 2 ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+				};
+				for (int sfc = 0; sfc < part.Mesh.GetSurfaceCount(); sfc++)
+					mi.SetSurfaceOverrideMaterial(sfc, SurfaceMaterial(v, part.Mesh.SurfaceGetMaterial(sfc)));
+				node.AddChild(mi);
+			}
+		return node;
+	}
+
+	/// A small rock mesh for pebble MultiMeshes: LOD2 of a boulder or cracked rock, its node transform and material.
+	public static (Mesh mesh, Transform3D partXf, Material material) PebbleMesh(RandomNumberGenerator rng)
+	{
+		EnsureLoaded();
+		var v = Pick(rng, Family.AngularBoulder, Family.CrackedRock);
+		var part = v.Lods[2][0];
+		return (part.Mesh, part.Xf, Materials[v.Family]);
+	}
+
 	/// All rock placement for the current scene. `spawn` keeps its view over the basin clear; `station` stays clear.
 	public static void Build(Node3D parent, Vector2 spawn, Vector2 station)
 	{

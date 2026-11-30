@@ -23,3 +23,4 @@ planet is a sky-shader disc (no parallax); ground is still flat and featureless.
 - `rocks_kit_start.png` - Tom's rock kit in place: framing rocks, cliff-lip tors, plateau clusters, basin scatter, pebbles
 - `rocks2_scree_crags.png` - second rock kit: scree talus/aprons, snowy peaks as basin crags (18-40x)
 - `thornwake_lighting_*.png` - techniques borrowed from Thornwake_Rewrite: SSIL bounce, sun scatter in the haze, sky-lit volumetric fog, HDR sun disc + sun shafts, drifting cloud shadows
+- `anomaly_*.png` - gravity anomalies: floating rocks/pebbles (gradient toward the centre), opening view and close-up

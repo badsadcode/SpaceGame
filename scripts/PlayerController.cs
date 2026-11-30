@@ -164,7 +164,7 @@ public partial class PlayerController : CharacterBody3D
 			_jumping = false;
 		}
 		else
-			v.Y -= 9.8f * dt;
+			v.Y -= 9.8f * GravityAnomaly.GravityScaleAt(GlobalPosition) * dt;   // weaker inside an anomaly: the hop floats
 		Velocity = v;
 		MoveAndSlide();
 		UpdateFocus(dt);
