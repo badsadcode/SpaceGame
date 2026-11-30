@@ -50,6 +50,6 @@ CI builds a Windows zip on every push to `main` (Actions tab, "Nadir-windows" ar
 - Character generated with BadCharacters (Bad Ideas Works).
 - Rock kits (rocks, scree, snowy peaks; 38 models x 3 LODs, `assets/rocks/`) modelled by Tom (Bad Ideas Works).
 - Floating stones (`assets/floaters/`, 20 models x 3 LODs) from Noor's generator (Bad Ideas Works).
-- Ring gate set piece (`assets/landmarks/ring_gate.glb`) modelled by Tom (Bad Ideas Works).
+- Ring gate and island base (`assets/landmarks/`) modelled by Tom (Bad Ideas Works).
 - Sun shafts ported from Thornwake_Rewrite (Bad Ideas Works); cloud-shadow idea from the same project.
 - All other shaders, geometry and the paper texture are generated in code; no third-party art or audio assets yet.

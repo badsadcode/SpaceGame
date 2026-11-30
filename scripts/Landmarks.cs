@@ -59,10 +59,40 @@ public static class Landmarks
 		float rx = Terrain.RingXZ.X, rz = Terrain.RingXZ.Y;
 		float centreY = Terrain.HeightAt(rx, rz) + R * 0.6f;
 		BuildRing(parent, new Vector3(rx, centreY, rz), R, rng);
-		var island = new Node3D { Position = new Vector3(rx + 20, centreY + 30, rz - 30) };
+		BuildIsland(parent, new Vector3(rx + 20, centreY + 30, rz - 30));
+	}
+
+	/// The floating island inside the ring: Tom's island base (an upside-down mountain, flat top at y = 0, ragged
+	/// underside), scaled 7x to ~310 m across, with the old station, mast and dark crown on top. It bobs slowly.
+	/// Same haze as the ring (rock_hazed.gdshader), so the two read at one depth.
+	private static void BuildIsland(Node3D parent, Vector3 top)
+	{
+		var island = new SlowBob { Name = "Island", Position = top, Amplitude = 3.5f, Period = 70f };
 		parent.AddChild(island);
-		island.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 130, BottomRadius = 0, Height = 120, RadialSegments = 10 }, Position = new Vector3(0, -60, 0), MaterialOverride = Palette.Matte(Palette.Petrol) });
-		island.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(34, 13, 20) }, Position = new Vector3(-26, 6, 0), MaterialOverride = Palette.Matte(Palette.Burnt) });
+		const float scale = 7f;   // ~310 m across: fills the ring's opening like the banner's island (inner radius ~374 m)
+		const string path = "res://assets/landmarks/island_base.glb";
+		if (ResourceLoader.Exists(path))
+		{
+			var model = GD.Load<PackedScene>(path).Instantiate<Node3D>();
+			var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/rock_hazed.gdshader") };
+			mat.SetShaderParameter("dark", Palette.Charcoal);
+			mat.SetShaderParameter("light", Palette.Petrol.Lerp(Palette.Slate, 0.5f));
+			foreach (var n in model.FindChildren("*", "MeshInstance3D", true, false))
+			{
+				var mi = (MeshInstance3D)n;
+				mi.Transform = Transform3D.Identity;   // the file carries its Blender-scene position; we place it ourselves
+				mi.MaterialOverride = mat;
+				mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+			}
+			model.Transform = new Transform3D(Basis.FromScale(Vector3.One * scale), Vector3.Zero);
+			island.AddChild(model);
+		}
+		else
+			island.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 120, BottomRadius = 0, Height = 120, RadialSegments = 10 }, Position = new Vector3(0, -60, 0), MaterialOverride = Palette.Matte(Palette.Petrol) });
+
+		// what stands on it (the banner's island has buildings, turbines, a dish, a tree)
+		var ringMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/landmark.gdshader") };
+		island.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(34, 13, 20) }, Position = new Vector3(-26, 6, 0), MaterialOverride = ringMat });
 		island.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 1.2f, BottomRadius = 1.2f, Height = 52 }, Position = new Vector3(-8, 26, 5), MaterialOverride = Palette.Matte(Palette.Petrol) });
 		island.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 18, Height = 28 }, Position = new Vector3(52, 12, -12), MaterialOverride = Palette.Matte(Palette.Charcoal) });
 	}
