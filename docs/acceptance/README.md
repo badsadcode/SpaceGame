@@ -30,3 +30,4 @@ planet is a sky-shader disc (no parallax); ground is still flat and featureless.
 - `ring_structure*.png` - the ring rebuilt as a structure: stone segments, gaps, a missing piece, stepped footings on terrain mounds, haze at its real depth
 - `gate_banner_shot.png` - Tom's ring gate on the cliff edge: from its approach, it frames the giant ring and the island (`--gate`); `gate_from_spawn.png` - the gate as a destination seen from the start
 - `island_in_ring.png`, `island_from_below.png` - Tom's island base as the floating island (7x, same haze as the ring, slow bob)
+- `story_terminal.png`, `story_journal.png` - first story beat: Station 06 terminal (--at=door --open=terminal) and the field journal

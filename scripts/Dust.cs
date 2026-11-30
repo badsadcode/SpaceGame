@@ -24,6 +24,11 @@ public partial class Dust : Node3D
 
 	public PlayerController? Player { get; set; }
 
+	/// Prints that never fade (the story's predicted footprint): re-stamped every upload while inside the window.
+	private readonly System.Collections.Generic.List<(Vector2 at, Vector2 dir, float strength)> _pinned = new();
+
+	public void Pin(Vector2 at, Vector2 dir, float strength) => _pinned.Add((at, dir.Normalized(), strength));
+
 	private readonly float[] _trail = new float[Res * Res];
 	private readonly byte[] _bytes = new byte[Res * Res];
 	private Vector2I _originTexel;  // world texel coordinate of grid cell (0,0)
@@ -82,6 +87,7 @@ public partial class Dust : Node3D
 		if (_uploadTimer < UploadInterval) return;
 		float fade = Mathf.Lerp(CalmFadePerSecond, GustFadePerSecond, Mathf.Clamp((Atmosphere.Gust - 0.3f) / 0.7f, 0f, 1f)) * _uploadTimer;
 		_uploadTimer = 0f;
+		foreach (var (at, dir, strength) in _pinned) StampFootprint(at, dir, strength);
 		bool any = false;
 		for (int i = 0; i < _trail.Length; i++)
 		{
@@ -89,7 +95,7 @@ public partial class Dust : Node3D
 			if (v <= 0f) continue;
 			v = Mathf.Max(0f, v - fade);
 			_trail[i] = v;
-			_bytes[i] = (byte)(v * 255f);
+			_bytes[i] = (byte)Mathf.Min(v * 255f, 255f);
 			any = true;
 		}
 		if (any || _dirty)
@@ -122,7 +128,7 @@ public partial class Dust : Node3D
 					_trail[j * Res + i] = old[oj * Res + oi];
 				}
 			}
-			for (int k = 0; k < _trail.Length; k++) _bytes[k] = (byte)(_trail[k] * 255f);
+			for (int k = 0; k < _trail.Length; k++) _bytes[k] = (byte)Mathf.Min(_trail[k] * 255f, 255f);
 		}
 		_originTexel = newOrigin;
 		_dirty = true;

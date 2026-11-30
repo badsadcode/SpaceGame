@@ -223,6 +223,9 @@ public partial class Terrain : Node3D
 		_farMat.SetShaderParameter("hole_half", FarHole);
 	}
 
+	/// True when the detailed patch (with collision) covers `p` and no rebuild is pending.
+	public bool HasDetailAt(Vector2 p) => _pending == null && p.DistanceTo(_nearCentre) < NearHalf - 30f;
+
 	public override void _Process(double delta)
 	{
 		if (_pending != null)

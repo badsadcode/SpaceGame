@@ -93,6 +93,7 @@ public partial class PlayerController : CharacterBody3D
 
 	public override void _UnhandledInput(InputEvent e)
 	{
+		if (InputLocked) return;
 		if (e is InputEventMouseMotion mm && Input.MouseMode == Input.MouseModeEnum.Captured)
 		{
 			_yaw -= mm.Relative.X * MouseSensitivity;
@@ -125,20 +126,27 @@ public partial class PlayerController : CharacterBody3D
 
 	public bool Crouching { get; private set; }
 
+	/// Frozen: no physics at all (used while the free-fly camera is out and the terrain under the player may be gone).
+	public bool Frozen { get; set; }
+
+	/// Movement and look are ignored (a terminal or the journal is open, or the fly camera has the controls).
+	private bool InputLocked => Frozen || (Hud.Instance?.ModalOpen ?? false);
+
 	private float _strideLeft;
 	private bool _leftFoot;
 	private float _shakeT;
 
 	public override void _PhysicsProcess(double delta)
 	{
+		if (Frozen) return;
 		float dt = (float)delta;
-		var input = AutoMove != Vector2.Zero ? AutoMove : Input.GetVector("move_left", "move_right", "move_forward", "move_back");
+		var input = AutoMove != Vector2.Zero ? AutoMove : InputLocked ? Vector2.Zero : Input.GetVector("move_left", "move_right", "move_forward", "move_back");
 		var basis = new Basis(Vector3.Up, _yaw);
 		var dir = basis * new Vector3(input.X, 0, input.Y);
 		bool grounded = IsOnFloor();
 
-		Crouching = grounded && Input.IsActionPressed("crouch");
-		bool sprinting = !Crouching && Input.IsActionPressed("sprint");
+		Crouching = grounded && !InputLocked && Input.IsActionPressed("crouch");
+		bool sprinting = !Crouching && !InputLocked && Input.IsActionPressed("sprint");
 		float speed = Crouching ? CrouchSpeed : sprinting ? SprintSpeed : WalkSpeed;
 
 		var v = Velocity;
@@ -147,14 +155,17 @@ public partial class PlayerController : CharacterBody3D
 
 		// Gusts push a standing surveyor downwind; crouching braces against them.
 		float gust = Mathf.Clamp((Atmosphere.Gust - 0.35f) / 0.65f, 0f, 1f);
-		if (grounded && !Crouching)
+		// (full push while walking, a light lean while standing, none while reading a terminal or the journal:
+		//  drifting away from a terminal mid-sentence was no fun)
+		float pushScale = InputLocked ? 0f : input.LengthSquared() > 0.01f ? 1f : 0.2f;
+		if (grounded && !Crouching && pushScale > 0f)
 		{
-			var push = Atmosphere.WindDirection * GustPush * gust;
+			var push = Atmosphere.WindDirection * GustPush * gust * pushScale;
 			v.X += push.X;
 			v.Z += push.Z;
 		}
 
-		if (grounded && Input.IsActionJustPressed("jump") && !Crouching)
+		if (grounded && !InputLocked && Input.IsActionJustPressed("jump") && !Crouching)
 		{
 			v.Y = JumpVelocity;
 			_jumping = true;
@@ -180,6 +191,17 @@ public partial class PlayerController : CharacterBody3D
 		}
 		UpdateFootsteps(dt, moving && grounded, dir, speed);
 		PlayLocomotion(moving, sprinting);
+		UpdateInteraction();
+	}
+
+	/// Show the prompt of the nearest thing in reach; E uses it.
+	private void UpdateInteraction()
+	{
+		var hud = Hud.Instance;
+		if (hud == null) return;
+		var target = InputLocked ? null : Interactable.Nearest(GlobalPosition);
+		hud.ShowPrompt(target?.Prompt);
+		if (target != null && Input.IsActionJustPressed("interact")) target.OnUse?.Invoke();
 	}
 
 	/// Distance-based steps: a stride's worth of ground covered = one footprint, alternating feet.

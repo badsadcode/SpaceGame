@@ -5,8 +5,8 @@ A short, quiet 3D walking game about an expedition to an alien world. Third pers
 
 > *The universe is under no obligation to explain itself.*
 
-**Status: early visual test build.** There is no story, no puzzles and no save system yet. You can walk around
-a small test landscape and judge the look.
+**Status: early build.** The first story beat is playable (the landing, Station 06 and the footprint). No puzzles,
+sound or saving yet.
 
 ## Controls
 
@@ -16,12 +16,15 @@ a small test landscape and judge the look.
 | Shift | Sprint |
 | Space | Jump (small hop) |
 | C (hold) | Crouch - brace against wind gusts |
+| E | Interact (read, examine) |
+| J | Journal |
 | Mouse | Look |
 | Esc | Release / capture the mouse |
 | F1 | Toggle the palette + paper post-processing (before/after) |
 | F2 | Toggle only the paper texture |
 | F3 | Toggle depth of field |
 | F4 | Toggle lens flare |
+| F6 | Free-fly camera (look at the whole world; WASD, Space/C, Shift, wheel = speed) |
 
 ## Things to find
 

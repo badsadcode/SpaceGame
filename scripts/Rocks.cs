@@ -367,7 +367,7 @@ public static class Rocks
 				float r = Mathf.Lerp(2f, 50f, Mathf.Pow(rng.Randf(), 1.5f));
 				float a = rng.RandfRange(0, Mathf.Tau);
 				float x = spawn.X + Mathf.Cos(a) * r, z = spawn.Y + Mathf.Sin(a) * r;
-				if (new Vector2(x, z).DistanceTo(station) < 9f || Terrain.InGateFootprint(x, z, 12f) || Terrain.PlateauFactor(x, z) < 0.98f) continue;
+				if (new Vector2(x, z).DistanceTo(station) < 9f || new Vector2(x, z).DistanceTo(Story.PrintXZ) < 4f || Terrain.InGateFootprint(x, z, 12f) || Terrain.PlateauFactor(x, z) < 0.98f) continue;
 				float s = rng.RandfRange(0.03f, 0.11f) * (rng.Randf() < 0.07f ? 2.5f : 1f);
 				var basis = Basis.FromEuler(new Vector3(rng.RandfRange(-0.4f, 0.4f), rng.RandfRange(0, Mathf.Tau), rng.RandfRange(-0.4f, 0.4f))).Scaled(Vector3.One * s);
 				mm.SetInstanceTransform(placed++, new Transform3D(basis, new Vector3(x, Terrain.HeightAt(x, z) - s * 0.2f, z)) * part.Xf);
