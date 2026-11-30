@@ -61,6 +61,15 @@ public partial class PlayerController : CharacterBody3D
 		FaceCameraDirection(); // start looking out at the view, not back at the camera
 	}
 
+	/// Godot 4.7's glTF import leaves the skinned mesh's skeleton path empty (it sits directly under the Skeleton3D).
+	/// An unbound skin renders the bind pose, so the surveyor T-posed while the animation happily played on the bones.
+	private static void BindSkinsToSkeleton(Node root)
+	{
+		foreach (var n in root.FindChildren("*", "MeshInstance3D", true, false))
+			if (n is MeshInstance3D { Skin: not null } mi && mi.Skeleton.IsEmpty && mi.GetParent() is Skeleton3D)
+				mi.Skeleton = new NodePath("..");
+	}
+
 	private Node3D LoadModel()
 	{
 		const string path = "res://assets/character/surveyor.glb";
@@ -68,6 +77,7 @@ public partial class PlayerController : CharacterBody3D
 		{
 			var inst = scene.Instantiate<Node3D>();
 			_anim = inst.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
+			BindSkinsToSkeleton(inst);
 			DarkenVisor(inst);
 			return inst;
 		}

@@ -45,7 +45,7 @@ Windows 10/11, 64-bit, a GPU with Vulkan support.
 
 ## Building
 
-Godot 4.4.1 (.NET edition) with the .NET 8 SDK. Open `project.godot`, or export the "Windows Desktop" preset.
+Godot 4.7.2 (.NET edition) with a .NET 8 or newer SDK. Open `project.godot`, or export the "Windows Desktop" preset.
 CI builds a Windows zip on every push to `main` (Actions tab, "Nadir-windows" artifact).
 
 ## Credits and sources

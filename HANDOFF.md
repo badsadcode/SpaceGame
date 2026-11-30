@@ -16,7 +16,8 @@ For a new Claude Code session on Tom's PC. Read this, then `README.md`, then ski
 
 ## Tech
 
-- **Godot 4.4.1 .NET (C#), Forward+**, .NET 8 SDK. Everything in the world is **built in code** from `scripts/Main.cs`
+- **Godot 4.7.2 .NET (C#), Forward+**, targets net8.0 (builds with any .NET 8+ SDK). Upgraded from 4.4.1 on 2026-11-30;
+  Tom's local editor: `D:\GODOT472\Godot_v4.7.2-stable_mono_win64\` (use the `_console.exe` for the test hooks). Everything in the world is **built in code** from `scripts/Main.cs`
   (the Godot editor scene is nearly empty: run the game to see anything, or use F6 fly camera / the map export).
 - Repo: `badsadcode/SpaceGame`, work directly on **`main`** (Tom's choice). Commit messages end with a
   `Co-Authored-By` line for Claude.
@@ -24,7 +25,7 @@ For a new Claude Code session on Tom's PC. Read this, then `README.md`, then ski
   "Nadir-windows"); it fails if the export lacks `SpaceGame.dll` (a .NET export can "succeed" empty without a `.sln`).
   `.github/workflows/pages.yml` deploys `devlog/` to GitHub Pages (https://badsadcode.github.io/SpaceGame/), only on
   pushes that touch `devlog/`.
-- Windows may flag the exe (unsigned Godot template): verified byte-identical to the official 4.4.1 template.
+- Windows may flag the exe (unsigned Godot template): the 4.4.1 build was verified byte-identical to the official template (not re-checked for 4.7.2).
   Real fix later: code signing.
 
 ## Code map (`scripts/`)
@@ -77,7 +78,11 @@ export; devlog entries 001-002 (surveyor's-journal voice, published).
 - Plateau outline is nearly rectangular from above (see `docs/map/map.jpg`); give it a ragged edge.
 - Story beat not yet played with keyboard end to end (tested via hooks). Predicted footprint is subtle.
 - Gate: walk the stairs/ledge in real time for gaps. Island's top structures are placeholder boxes.
-- CI warning: actions on Node 20 deprecated; bump `actions/checkout` / `upload-artifact` versions.
+- Footstep puffs look like dense pale blobs in `--autowalk` shots on a real GPU (the shot is taken ~0.15 s after the
+  walk stops, so puffs are at full strength; on lavapipe they had faded). Judge in real play before tuning.
+- 4.7 glTF import leaves the skinned mesh's skeleton path empty: `PlayerController.BindSkinsToSkeleton` fixes it
+  (without it the surveyor T-poses). Apply the same if other skinned GLBs arrive.
+- `docs/` and `devlog/` have `.gdignore` (Godot doesn't import them); `--export-terrain` still writes there.
 
 ## Next steps (agreed)
 
