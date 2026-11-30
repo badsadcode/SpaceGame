@@ -4,7 +4,7 @@ shader_type canvas_item;
 #include "palette.gdshaderinc"
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat_disable;
-uniform float grade_amount : hint_range(0.0, 1.0) = 0.85;
+uniform float grade_amount : hint_range(0.0, 1.0) = 0.55;
 uniform float paper_strength : hint_range(0.0, 0.2) = 0.04;
 uniform float dither_strength : hint_range(0.0, 0.05) = 0.012;
 uniform bool enabled = true;

@@ -11,10 +11,10 @@ float vnoise(vec2 p) {
 }
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	float n = vnoise(wp.xz * 0.12) * 0.6 + vnoise(wp.xz * 0.9) * 0.3 + vnoise(wp.xz * 5.0) * 0.1;
-	float strata = smoothstep(0.35, 0.65, sin(wp.x * 0.05 + n * 6.0) * 0.5 + 0.5);
-	vec3 c = mix(PAL_CHARCOAL, PAL_PETROL, smoothstep(0.25, 0.75, n));
-	c = mix(c, PAL_SLATE, strata * 0.25);
+	float n = vnoise(wp.xz * 0.05) * 0.8 + vnoise(wp.xz * 0.4) * 0.15 + vnoise(wp.xz * 3.0) * 0.05;
+	float strata = smoothstep(0.4, 0.6, sin(wp.y * 1.6 + n * 5.0) * 0.5 + 0.5);
+	vec3 c = mix(PAL_CHARCOAL, PAL_SLATE, smoothstep(0.2, 0.8, n) * 0.85);
+	c = mix(c, PAL_FADED, strata * 0.12);
 	ALBEDO = pow(c, vec3(2.2));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

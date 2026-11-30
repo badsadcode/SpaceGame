@@ -27,10 +27,10 @@ public partial class Main : Node3D
 		BuildEnvironment();
 		BuildGround();
 		BuildMountains();
-		BuildShelter(new Vector3(7, 0, -22));
+		BuildShelter(new Vector3(7, Terrain.HeightAt(7, -22), -22));
 		BuildRocks();
 
-		_player = new PlayerController { Position = new Vector3(0, 0.05f, 0) };
+		_player = new PlayerController { Position = new Vector3(0, Terrain.HeightAt(0, 0) + 0.05f, 0) };
 		AddChild(_player);
 
 		_post = new PostProcess();
@@ -57,42 +57,68 @@ public partial class Main : Node3D
 		GetTree().Quit();
 	}
 
+	/// Direction the sun sits in the sky (towards the sun). Low, warm and a little in front of the player so shadows fall toward the camera.
+	private static readonly Vector3 SunToward = new Vector3(0.62f, 0.15f, -0.55f).Normalized();
+
 	private void BuildEnvironment()
 	{
 		var skyMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky.gdshader") };
+		skyMat.SetShaderParameter("sun_dir", SunToward);
 		var env = new Godot.Environment
 		{
 			BackgroundMode = Godot.Environment.BGMode.Sky,
 			Sky = new Sky { SkyMaterial = skyMat },
-			AmbientLightSource = Godot.Environment.AmbientSource.Color,
-			AmbientLightColor = Slate,
-			AmbientLightEnergy = 0.9f,
-			// Linear tone mapping: the palette pass does the look, so avoid a second filmic curve.
-			TonemapMode = Godot.Environment.ToneMapper.Linear,
+			// Light the scene from the sky itself: ambient and reflections both come from the sky shader.
+			AmbientLightSource = Godot.Environment.AmbientSource.Sky,
+			AmbientLightEnergy = 0.5f,
+			ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
+			// Filmic roll-off; the palette pass runs after tonemapping (the canvas reads the tonemapped image).
+			TonemapMode = Godot.Environment.ToneMapper.Filmic,
+			TonemapExposure = 1.0f,
+			SsaoEnabled = true,
+			SsaoRadius = 2.5f,
+			SsaoIntensity = 2.2f,
+			SsaoPower = 1.6f,
+			GlowEnabled = true,
+			GlowIntensity = 0.5f,
+			GlowStrength = 0.9f,
+			GlowBloom = 0.0f,
+			GlowHdrThreshold = 1.1f,
+			// Distance haze (depth fog) tinted by the palette, plus volumetric scattering for shafts and depth.
 			FogEnabled = true,
 			FogLightColor = Faded,
-			FogDensity = 0.0025f,
+			FogDensity = 0.0016f,
 			FogSkyAffect = 0.0f,
+			FogAerialPerspective = 0.0f,
+			VolumetricFogEnabled = true,
+			VolumetricFogDensity = 0.0022f,
+			VolumetricFogAlbedo = Slate,
+			VolumetricFogLength = 220f,
+			VolumetricFogAnisotropy = 0.55f,
 		};
 		AddChild(new WorldEnvironment { Environment = env });
 
 		var sun = new DirectionalLight3D
 		{
-			LightColor = Parchment,
-			LightEnergy = 1.6f,
+			LightColor = new Color("F6D9A6"),
+			LightEnergy = 3.4f,
+			LightAngularDistance = 1.2f,           // soft penumbrae (PCSS)
 			ShadowEnabled = true,
-			RotationDegrees = new Vector3(-18, 28, 0),
+			ShadowBlur = 1.2f,
+			DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
+			DirectionalShadowMaxDistance = 260f,
+			LightVolumetricFogEnergy = 1.4f,
 		};
 		AddChild(sun);
+		sun.LookAt(sun.GlobalPosition - SunToward, Vector3.Up);
 	}
 
 	private void BuildGround()
 	{
+		AddChild(new Terrain());
+		// Far apron beyond the authored terrain, hidden by haze.
 		var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/ground.gdshader") };
-		AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(1200, 1200) }, MaterialOverride = mat });
-		var body = new StaticBody3D();
-		body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(1200, 1, 1200) }, Position = new Vector3(0, -0.5f, 0) });
-		AddChild(body);
+		AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(4000, 4000) }, MaterialOverride = mat, Position = new Vector3(0, -0.05f, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 	}
 
 	/// Flat silhouette layers: the farther, the paler (atmospheric perspective without physical fog).
@@ -155,7 +181,8 @@ public partial class Main : Node3D
 		for (int i = 0; i < 24; i++)
 		{
 			var size = new Vector3(rng.RandfRange(0.6f, 3.2f), rng.RandfRange(0.4f, 2.4f), rng.RandfRange(0.6f, 3.2f));
-			var pos = new Vector3(rng.RandfRange(-30, 30), size.Y * 0.4f, rng.RandfRange(-60, -4));
+			var px = rng.RandfRange(-45, 45); var pz = rng.RandfRange(-90, -4);
+			var pos = new Vector3(px, Terrain.HeightAt(px, pz) + size.Y * 0.3f, pz);
 			if (Mathf.Abs(pos.X) < 2.5f && pos.Z > -10) continue; // keep the start clear
 			AddChild(new MeshInstance3D
 			{

@@ -12,3 +12,5 @@ Runtime toggles: F1 whole post pass, F2 paper only.
 
 Known issues: the paper grain looks slightly like a fine weave when contrast-stretched 8x (invisible at 4%);
 planet is a sky-shader disc (no parallax); ground is still flat and featureless.
+
+- `lighting_pass1_1080p.png` - first lighting pass: real terrain relief, low soft-shadow sun, sky ambient, volumetric haze, SSAO, filmic tonemap, grade eased to 0.55
