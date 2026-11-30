@@ -30,6 +30,7 @@ public partial class PlayerController : CharacterBody3D
 
 	public override void _Ready()
 	{
+		AddToGroup("player");   // gravity anomalies (and later anything else) find the surveyor this way
 		var shape = new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.3f, Height = 1.7f }, Position = new Vector3(0, 0.85f, 0) };
 		AddChild(shape);
 

@@ -10,6 +10,10 @@ namespace SpaceGame;
 ///
 /// What keeps it from looking like misplaced props: a gradient (edge pebbles barely lift, the centre holds the big
 /// rocks highest), continuous slow motion, shadows on the ground, and the rising dust.
+///
+/// It notices you. Moving through it, the pieces near you shy away (harder the faster you move). Standing still,
+/// after a couple of seconds the field quiets (less bobbing) and its pieces lean in toward a loose ring around you,
+/// as if studying you. Move again and they scatter. Everything eases; nothing snaps.
 /// </summary>
 public partial class GravityAnomaly : Node3D
 {
@@ -42,7 +46,21 @@ public partial class GravityAnomaly : Node3D
 		public float Scale;
 		public Basis BaseBasis;
 		public Node3D? Node;        // big rocks: their own node; pebbles: a MultiMesh instance
+		public Vector3 Disp;        // current reaction offset (eased toward its target every frame)
+		public bool Heavy;          // big rocks: lean in far less and keep their distance
 	}
+
+	// --- reaction to the player ---
+	private const float ShyRadius = 5.5f;      // pieces closer than this to the surveyor move away
+	private const float ShyPush = 2.6f;        // metres at point blank, at full agitation
+	private const float StudyRing = 3.5f;      // standing still, pieces lean toward a ring this far from the surveyor
+	private const float StudyLean = 0.35f;     // how far toward that ring (fraction of the way)
+	private const float StillDelay = 2f;       // seconds of stillness before the field starts to study you
+	private Node3D? _player;
+	private float _agitation;                  // 0..1, rises fast while you move, fades over a few seconds
+	private float _stillTime;
+	private float _attention;                  // 0..1, rises slowly while you stand still inside
+	private Vector3 _lastPlayerPos;
 
 	private readonly List<Piece> _big = new();
 	private readonly List<Piece> _small = new();
@@ -65,21 +83,26 @@ public partial class GravityAnomaly : Node3D
 		{
 			var p = NewPiece(rng, rng.RandfRange(0f, 0.55f));
 			p.Scale = rng.RandfRange(0.35f, 1.1f);
-			p.Height = rng.RandfRange(2.5f, 7f) * (1f - p.Offset.Length() / Radius * 0.6f);
-			p.Node = Rocks.CreateVisual(rng, p.Scale, Rocks.Family.AngularBoulder, Rocks.Family.CrackedRock, Rocks.Family.SchistTor);
+			// big rocks hover clear of the surveyor's head (their own size counts): you walk under them, never through
+			p.Height = Mathf.Max(rng.RandfRange(2.5f, 7f) * (1f - p.Offset.Length() / Radius * 0.6f), 3.4f + 2.4f * p.Scale);
+			p.Heavy = true;
+			// Procedural chunks, rough all the way round: the kit rocks have flat-cut bottoms made for sitting on the
+			// ground, which look wrong from below. (Unit radius ~1 m, so scale up to kit-rock size.)
+			p.Node = new MeshInstance3D { Mesh = FloatingRockMesh.Get(rng.RandiRange(0, 99)), MaterialOverride = Rocks.MaterialFor(Rocks.Family.CrackedRock) };
+			p.Scale *= 1.8f;
 			AddChild(p.Node);
 			_big.Add(p);
 		}
 
 		// pebbles: everywhere, lifting more toward the centre (the gradient that sells it)
-		var (mesh, partXf, mat) = Rocks.PebbleMesh(rng);
-		_pebblePartXf = partXf;
-		_pebbleMesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = Pebbles };
+		var mat = Rocks.MaterialFor(Rocks.Family.AngularBoulder);
+		_pebblePartXf = Transform3D.Identity;
+		_pebbleMesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = FloatingRockMesh.Get(rng.RandiRange(0, 99)), InstanceCount = Pebbles };
 		for (int i = 0; i < Pebbles; i++)
 		{
 			var p = NewPiece(rng, Mathf.Sqrt(rng.Randf()));
 			float lift = 1f - p.Offset.Length() / Radius;                  // 0 at the rim, 1 at the centre
-			p.Scale = rng.RandfRange(0.05f, 0.22f);
+			p.Scale = rng.RandfRange(0.08f, 0.32f);
 			p.Height = 0.05f + lift * lift * rng.RandfRange(1f, 5.5f);
 			p.BobAmp *= 0.3f + lift;                                         // rim pebbles barely stir
 			_small.Add(p);
@@ -109,25 +132,80 @@ public partial class GravityAnomaly : Node3D
 
 	public override void _Process(double delta)
 	{
-		_t += (float)delta;
+		float dt = (float)delta;
+		_t += dt;
 		// Only animate when someone could see it move (cheap anyway: a few hundred transforms).
 		var cam = GetViewport().GetCamera3D();
 		if (cam != null && cam.GlobalPosition.DistanceTo(GlobalPosition) > 400f) return;
-		Animate(_t);
+		UpdateAwareness(dt);
+		Animate(_t, dt);
 	}
 
-	private void Animate(float t)
+	/// How agitated the field is (you moving) and how attentive (you standing still inside it).
+	private void UpdateAwareness(float dt)
+	{
+		_player ??= GetTree().GetFirstNodeInGroup("player") as Node3D;
+		if (_player == null || dt <= 0f) return;
+		var pos = _player.GlobalPosition;
+		float speed = new Vector2(pos.X - _lastPlayerPos.X, pos.Z - _lastPlayerPos.Z).Length() / dt;
+		_lastPlayerPos = pos;
+		bool inside = new Vector2(pos.X - GlobalPosition.X, pos.Z - GlobalPosition.Z).Length() < Radius * 1.2f;
+		bool moving = speed > 0.4f && speed < 50f;   // (ignore teleports)
+
+		_agitation = moving ? Mathf.MoveToward(_agitation, Mathf.Clamp(speed / 5f, 0.4f, 1f), dt * 3f) : Mathf.MoveToward(_agitation, 0f, dt / 3f);
+		_stillTime = moving || !inside ? 0f : _stillTime + dt;
+		float wantAttention = _stillTime > StillDelay ? 1f : 0f;
+		_attention = Mathf.MoveToward(_attention, wantAttention, dt * (wantAttention > _attention ? 0.25f : 1.2f)); // slow to gather, quick to scatter
+	}
+
+	/// Where a piece wants to be pushed, relative to its rest position: away from a moving surveyor, toward a ring
+	/// around a still one.
+	private Vector3 ReactionTarget(Vector3 restLocal, Piece p)
+	{
+		if (_player == null) return Vector3.Zero;
+		var me = _player.GlobalPosition - GlobalPosition + Vector3.Up * 1.1f;   // roughly chest height
+		var d = restLocal - me;
+		float dist = d.Length();
+		if (dist < 0.001f) d = Vector3.Right; else d /= dist;
+		var target = Vector3.Zero;
+		if (dist < ShyRadius)
+		{
+			float k = 1f - dist / ShyRadius;
+			target += (d + Vector3.Up * 0.35f).Normalized() * k * k * ShyPush * (p.Heavy ? 0.5f : 1f) * (0.35f + _agitation) * (1f - _attention);
+		}
+		if (_attention > 0.001f && dist < Radius * 1.4f)
+		{
+			// heavy rocks keep a wide berth (their own size plus a few metres) and only lean a little
+			float ring = p.Heavy ? StudyRing + 3f + 4f * p.Scale : StudyRing;
+			var ringPoint = me + new Vector3(d.X, d.Y * 0.4f, d.Z).Normalized() * ring;
+			target += (ringPoint - restLocal) * StudyLean * (p.Heavy ? 0.3f : 1f) * _attention;
+		}
+		return target;
+	}
+
+	private void Animate(float t, float dt = 0f)
 	{
 		float breathe = 1f + 0.12f * Mathf.Sin(t * Mathf.Tau / 20f);   // the whole field rises and settles together
+		float calm = 1f - 0.65f * _attention;                            // watched by a still surveyor, it quiets
+		// pushes away are quick, leaning in is slow and deliberate
+		float easeShy = 1f - Mathf.Exp(-4f * dt), easeStudy = 1f - Mathf.Exp(-0.8f * dt);
 		Transform3D Xf(Piece p, float scale)
 		{
-			float ang = p.Orbit * t;
+			float ang = p.Orbit * t * calm;
 			var off = p.Offset.Rotated(ang);
 			// ground under the piece, so pieces at the rim follow the terrain
 			float local = Terrain.HeightAt(GlobalPosition.X + off.X, GlobalPosition.Z + off.Y) - GlobalPosition.Y;
-			float y = local + p.Height * breathe + Mathf.Sin(t * p.BobFreq * Mathf.Tau + p.Phase) * p.BobAmp;
-			var basis = new Basis(p.SpinAxis, p.SpinSpeed * t) * p.BaseBasis;
-			return new Transform3D(basis.Scaled(Vector3.One * scale), new Vector3(off.X, y, off.Y));
+			float y = local + p.Height * breathe + Mathf.Sin(t * p.BobFreq * Mathf.Tau + p.Phase) * p.BobAmp * calm;
+			var rest = new Vector3(off.X, y, off.Y);
+			if (dt > 0f)
+			{
+				var target = ReactionTarget(rest, p);
+				p.Disp = p.Disp.Lerp(target, target.LengthSquared() > p.Disp.LengthSquared() && _attention < 0.5f ? easeShy : easeStudy);
+			}
+			var pos = rest + p.Disp;
+			pos.Y = Mathf.Max(pos.Y, local + 0.03f);   // never pushed into the ground
+			var basis = new Basis(p.SpinAxis, p.SpinSpeed * t * (calm * 0.7f + 0.3f)) * p.BaseBasis;
+			return new Transform3D(basis.Scaled(Vector3.One * scale), pos);
 		}
 		foreach (var p in _big) p.Node!.Transform = Xf(p, p.Scale);
 		if (_pebbleMesh == null) return;

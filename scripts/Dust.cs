@@ -209,10 +209,11 @@ public partial class Dust : Node3D
 			DampingMax = 2.5f,
 			ScaleMin = 0.6f,
 			ScaleMax = 1.4f,
-			Color = Palette.Faded,
-			ColorRamp = FadeRamp(0.35f),
+			// faint and dusty, not bright: unshaded particles otherwise read as snowballs
+			Color = Palette.Slate.Lerp(Palette.Faded, 0.4f),
+			ColorRamp = FadeRamp(0.16f),
 		},
-		DrawPass1 = new QuadMesh { Size = new Vector2(0.28f, 0.28f), Material = DustMaterial(soft) },
+		DrawPass1 = new QuadMesh { Size = new Vector2(0.38f, 0.38f), Material = DustMaterial(soft) },
 		VisibilityAabb = new Aabb(new Vector3(-2, -1, -2), new Vector3(4, 3, 4)),
 	};
 

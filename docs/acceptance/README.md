@@ -24,3 +24,4 @@ planet is a sky-shader disc (no parallax); ground is still flat and featureless.
 - `rocks2_scree_crags.png` - second rock kit: scree talus/aprons, snowy peaks as basin crags (18-40x)
 - `thornwake_lighting_*.png` - techniques borrowed from Thornwake_Rewrite: SSIL bounce, sun scatter in the haze, sky-lit volumetric fog, HDR sun disc + sun shafts, drifting cloud shadows
 - `anomaly_*.png` - gravity anomalies: floating rocks/pebbles (gradient toward the centre), opening view and close-up
+- `anomaly_allround_rocks.png` - anomaly pieces as procedural all-round chunks (kit rocks have flat bottoms); stand-in until Noor's generator rocks arrive

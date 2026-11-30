@@ -192,6 +192,13 @@ public static class Rocks
 		return node;
 	}
 
+	/// The palette rock material of a family (for procedural rocks that should match the kit).
+	public static Material MaterialFor(Family family)
+	{
+		EnsureLoaded();
+		return Materials[family];
+	}
+
 	/// A small rock mesh for pebble MultiMeshes: LOD2 of a boulder or cracked rock, its node transform and material.
 	public static (Mesh mesh, Transform3D partXf, Material material) PebbleMesh(RandomNumberGenerator rng)
 	{
