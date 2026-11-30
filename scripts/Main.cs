@@ -54,8 +54,7 @@ public partial class Main : Node3D
 		Landmarks.BuildMountains(this);
 		Landmarks.BuildHorizon(this);
 		Landmarks.BuildShelter(this, Terrain.StationXZ);
-		Landmarks.BuildRocks(this, Terrain.SpawnXZ, Terrain.StationXZ);
-		Landmarks.BuildStones(this, Terrain.SpawnXZ, Terrain.StationXZ);
+		Rocks.Build(this, Terrain.SpawnXZ, Terrain.StationXZ);
 
 		AddChild(player);
 		_player = player;

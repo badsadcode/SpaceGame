@@ -43,4 +43,5 @@ CI builds a Windows zip on every push to `main` (Actions tab, "Nadir-windows" ar
 ## Credits and sources
 
 - Character generated with BadCharacters (Bad Ideas Works).
-- All shaders, geometry and the paper texture are generated in code; no third-party art or audio assets yet.
+- Rock kit (25 rocks x 3 LODs, `assets/rocks/`) modelled by Tom (Bad Ideas Works).
+- All other shaders, geometry and the paper texture are generated in code; no third-party art or audio assets yet.

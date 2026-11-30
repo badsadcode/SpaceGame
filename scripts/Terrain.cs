@@ -45,7 +45,7 @@ public partial class Terrain : Node3D
 	private static readonly (Vector2 c, float r)[] Pads = { (SpawnXZ, 5f), (StationXZ, 11f) };
 
 	/// 1 on the plateau, 0 in the basin. Cliff line wanders with noise; the drop widens to a long slope toward +X.
-	private static float EdgeZ(float x) => -62f + Edge.GetNoise2D(x, 0f) * 14f;
+	public static float EdgeZ(float x) => -62f + Edge.GetNoise2D(x, 0f) * 14f;
 
 	/// The plateau top tilts gently down toward the edge (higher behind you), so the lip sits below eye level
 	/// and the first view looks down into the basin instead of at a rise.

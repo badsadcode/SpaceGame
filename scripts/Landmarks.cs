@@ -3,7 +3,7 @@ using Godot;
 namespace SpaceGame;
 
 /// <summary>
-/// Everything placed on the terrain: far mountain silhouettes, the horizon landmarks, the station and rock clusters.
+/// Built scenery: far mountain silhouettes, the horizon landmarks and the station. (Rocks live in Rocks.cs.)
 /// Static builders rather than nodes with logic: these are scenery and do nothing at runtime.
 /// </summary>
 public static class Landmarks
@@ -99,59 +99,5 @@ public static class Landmarks
 		var body = new StaticBody3D { Position = new Vector3(0, 1.5f, 0) };
 		body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(7, 3, 4.2f) } });
 		root.AddChild(body);
-	}
-
-	/// Clusters of tilted, half-buried slabs: a few big forms with a scatter of small ones, not uniform litter.
-	public static void BuildRocks(Node3D parent, Vector2 spawn, Vector2 keepClearOf)
-	{
-		var rng = new RandomNumberGenerator { Seed = 6 };
-		for (int cluster = 0; cluster < 11; cluster++)
-		{
-			// on the plateau, beside and behind the start: never between the player and the view over the edge
-			var centre = spawn + new Vector2(rng.RandfRange(-90, 90), rng.RandfRange(-5, 110));
-			var rel = centre - spawn;
-			if (rel.Length() < 14) continue;                           // keep the start clear
-			if (rel.Y < 12 && Mathf.Abs(rel.X) < 45) continue;         // keep the view cone over the basin clear
-			if (centre.DistanceTo(keepClearOf) < 18) continue;         // keep the station clear
-			int count = rng.RandiRange(3, 6);
-			for (int i = 0; i < count; i++)
-			{
-				float big = i == 0 ? 1f : rng.RandfRange(0.25f, 0.6f);
-				var size = new Vector3(rng.RandfRange(1.2f, 3.4f), rng.RandfRange(1.4f, 4.5f), rng.RandfRange(1.2f, 3.4f)) * big * 1.6f;
-				float px = centre.X + rng.RandfRange(-5, 5), pz = centre.Y + rng.RandfRange(-5, 5);
-				var rock = new StaticBody3D
-				{
-					Position = new Vector3(px, Terrain.HeightAt(px, pz) + size.Y * 0.28f, pz),
-					RotationDegrees = new Vector3(rng.RandfRange(-14, 14), rng.RandfRange(0, 180), rng.RandfRange(-14, 14)),
-				};
-				rock.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = Palette.Matte(i % 3 == 0 ? Palette.Petrol.Lerp(Palette.Slate, 0.35f) : Palette.Petrol) });
-				rock.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
-				parent.AddChild(rock);
-			}
-		}
-	}
-
-	/// Foreground texture: a few hundred small stones around the start, one MultiMesh (one draw call), no collision.
-	public static void BuildStones(Node3D parent, Vector2 spawn, Vector2 keepClearOf)
-	{
-		const int count = 450;
-		var rng = new RandomNumberGenerator { Seed = 3 };
-		var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new BoxMesh(), InstanceCount = count };
-		for (int i = 0; i < count; i++)
-		{
-			// denser near the player, thinning out with distance
-			float r = Mathf.Lerp(2.5f, 55f, Mathf.Pow(rng.Randf(), 1.6f));
-			float a = rng.RandfRange(0, Mathf.Tau);
-			float x = spawn.X + Mathf.Cos(a) * r, z = spawn.Y + Mathf.Sin(a) * r;
-			if (new Vector2(x, z).DistanceTo(keepClearOf) < 9) continue;
-			if (Terrain.PlateauFactor(x, z) < 0.98f) continue;            // stones stay on the plateau top, not on the cliff face
-			var size = new Vector3(rng.RandfRange(0.06f, 0.32f), rng.RandfRange(0.04f, 0.16f), rng.RandfRange(0.06f, 0.32f)) * (rng.Randf() < 0.06f ? 2.5f : 1f);
-			var basis = Basis.FromEuler(new Vector3(rng.RandfRange(-0.3f, 0.3f), rng.RandfRange(0, Mathf.Tau), rng.RandfRange(-0.3f, 0.3f))).Scaled(size);
-			mm.SetInstanceTransform(i, new Transform3D(basis, new Vector3(x, Terrain.HeightAt(x, z) + size.Y * 0.25f, z)));
-			mm.SetInstanceColor(i, Palette.Charcoal.Lerp(Palette.Slate, rng.RandfRange(0.2f, 0.9f)));
-		}
-		// Instance colours are palette (sRGB) values, so tell the material to convert them.
-		var mat = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1f, MetallicSpecular = 0f };
-		parent.AddChild(new MultiMeshInstance3D { Name = "Stones", Multimesh = mm, MaterialOverride = mat });
 	}
 }
