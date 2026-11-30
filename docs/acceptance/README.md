@@ -1,0 +1,14 @@
+# Visual acceptance test
+
+Rendered with Godot 4.4.1 (.NET) Forward+ on a **software Vulkan driver (lavapipe)** inside a Linux container.
+These images show the look only. They say nothing about real-GPU frame times, which have not been measured.
+
+- `1080p_raw.png`      - 3D scene, post pass disabled (`--nopost`)
+- `1080p_graded.png`   - palette grade + dither + paper overlay
+- `720p_graded.png`, `ultrawide_graded.png` (2560x1080) - resolution/aspect checks
+
+Reproduce: `godot --path . --resolution 1920x1080 -- --shot=out.png [--nopost] [--nopaper]`
+Runtime toggles: F1 whole post pass, F2 paper only.
+
+Known issues: the paper grain looks slightly like a fine weave when contrast-stretched 8x (invisible at 4%);
+planet is a sky-shader disc (no parallax); ground is still flat and featureless.
