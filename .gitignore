@@ -7,3 +7,5 @@ export/
 .vs/
 build/
 *.zip
+docs/map/heights.bin
+docs/map/terrain_area.obj
