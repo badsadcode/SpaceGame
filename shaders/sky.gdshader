@@ -40,12 +40,21 @@ void sky() {
 		vec3 up = normalize(cross(pdir, vec3(0, 1, 0)));
 		vec3 vv = cross(up, pdir);
 		vec2 q = vec2(dot(d - pdir, up), dot(d - pdir, vv)) / planet_radius;
+		float z = sqrt(max(1.0 - dot(q, q), 0.0));
+		vec3 nrm = normalize(up * q.x + vv * q.y - pdir * z);   // surface normal facing the viewer
+
 		float stripes = vnoise(vec2(q.y * 9.0 + vnoise(q * 3.0) * 1.6, 0.5));
 		vec3 pc = mix(lin(PAL_SLATE), lin(PAL_FADED), stripes);
-		float lit = clamp(0.55 + 0.55 * dot(normalize(vec3(q, sqrt(max(1.0 - dot(q, q), 0.0)))), normalize(vec3(0.7, 0.3, 0.6))), 0.0, 1.0);
-		pc = mix(lin(PAL_PETROL), pc, lit);
+
+		// lit by the same sun as the world: soft terminator, faint reflected glow on the night side
+		float ndl = dot(nrm, normalize(sun_dir));
+		float lit = smoothstep(-0.15, 0.45, ndl);
+		vec3 day = mix(pc, lin(PAL_PARCH), 0.30 * smoothstep(0.3, 1.0, ndl));
+		vec3 night = lin(PAL_PETROL) * 0.9;
+		pc = mix(night, day, lit);
+		// thin atmosphere rim on the sunward limb
+		pc += lin(PAL_PARCH) * 0.35 * pow(1.0 - z, 3.0) * smoothstep(0.0, 0.6, ndl);
 		float edge = smoothstep(1.0, 0.992, r);
-		pc *= mix(1.0, 0.72, smoothstep(0.6, 1.0, r)); // gentle limb darkening
 		col = mix(col, pc, edge);
 	}
 	// atmospheric halo around it

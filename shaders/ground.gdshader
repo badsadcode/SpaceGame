@@ -1,6 +1,10 @@
 shader_type spatial;
-// Matte charcoal/petrol dust with soft strata. Authored in the palette; lit by the real directional light.
+// Matte dust and stone, authored in the palette and lit by the real directional light.
+// Sun-facing slopes lean toward parchment, steep faces go dark and rocky, wind ripples run across the flats.
 #include "palette.gdshaderinc"
+
+global uniform vec3 sun_dir;   // direction TOWARD the sun (world space)
+global uniform vec3 wind;      // xz = unit wind direction, y = strength 0..1
 
 varying vec3 wp;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -10,11 +14,32 @@ float vnoise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+
 void fragment() {
+	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float n = vnoise(wp.xz * 0.05) * 0.8 + vnoise(wp.xz * 0.4) * 0.15 + vnoise(wp.xz * 3.0) * 0.05;
-	float strata = smoothstep(0.4, 0.6, sin(wp.y * 1.6 + n * 5.0) * 0.5 + 0.5);
+
+	// Wind ripples: long crests across the wind direction, broken up by noise, only on gentle slopes.
+	vec2 wd = normalize(wind.xz + vec2(0.0001));
+	float along = dot(wp.xz, wd);
+	float ph = along * 2.2 + vnoise(wp.xz * 0.35) * 7.0;
+	float flatness = smoothstep(0.75, 0.95, wn.y);
+	float amp = 0.22 * flatness * (0.4 + 0.6 * vnoise(wp.xz * 0.08));
+	vec3 grad = vec3(wd.x, 0.0, wd.y) * cos(ph) * 2.2 * amp;
+	vec3 pn = normalize(wn - grad);
+	NORMAL = normalize((VIEW_MATRIX * vec4(pn, 0.0)).xyz);
+
+	// base: charcoal troughs to slate highs; faint strata by height
 	vec3 c = mix(PAL_CHARCOAL, PAL_SLATE, smoothstep(0.2, 0.8, n) * 0.85);
+	float strata = smoothstep(0.4, 0.6, sin(wp.y * 1.6 + n * 5.0) * 0.5 + 0.5);
 	c = mix(c, PAL_FADED, strata * 0.12);
+
+	// sun-facing surfaces lean parchment, steep faces turn dark rock
+	float facing = clamp(dot(pn, normalize(sun_dir)), 0.0, 1.0);
+	c = mix(c, PAL_PARCH * 0.85, smoothstep(0.35, 0.95, facing) * 0.55);
+	float steep = smoothstep(0.55, 0.3, wn.y);
+	c = mix(c, PAL_PETROL, steep * 0.7);
+
 	ALBEDO = pow(c, vec3(2.2));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

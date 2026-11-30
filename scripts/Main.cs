@@ -24,6 +24,12 @@ public partial class Main : Node3D
 
 	public override void _Ready()
 	{
+		foreach (var a in OS.GetCmdlineUserArgs())
+			if (a.StartsWith("--sun=") && float.TryParse(a["--sun=".Length..], System.Globalization.CultureInfo.InvariantCulture, out var el)) _sunElevationDeg = el;
+		_sunToward = SunDirection(_sunElevationDeg);
+		SetGlobal("sun_dir", _sunToward);
+		SetGlobal("wind", new Vector3(0.8f, 0.5f, 0.6f)); // xz direction (normalised in shader), y = strength
+
 		BuildEnvironment();
 		BuildGround();
 		BuildMountains();
@@ -58,12 +64,28 @@ public partial class Main : Node3D
 	}
 
 	/// Direction the sun sits in the sky (towards the sun). Low, warm and a little in front of the player so shadows fall toward the camera.
-	private static readonly Vector3 SunToward = new Vector3(0.62f, 0.15f, -0.55f).Normalized();
+	private Vector3 _sunToward;
+	private float _sunElevationDeg = 12f;
+
+	/// Horizontal heading is fixed (front-right of the start view); only the elevation changes between times of day.
+	private static Vector3 SunDirection(float elevationDeg)
+	{
+		float e = Mathf.DegToRad(elevationDeg);
+		var h = new Vector2(0.748f, -0.664f);
+		return new Vector3(h.X * Mathf.Cos(e), Mathf.Sin(e), h.Y * Mathf.Cos(e)).Normalized();
+	}
+
+	private static void SetGlobal(string name, Vector3 v)
+	{
+		try { RenderingServer.GlobalShaderParameterAdd(name, RenderingServer.GlobalShaderParameterType.Vec3, v); }
+		catch { }
+		RenderingServer.GlobalShaderParameterSet(name, v);
+	}
 
 	private void BuildEnvironment()
 	{
 		var skyMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky.gdshader") };
-		skyMat.SetShaderParameter("sun_dir", SunToward);
+		skyMat.SetShaderParameter("sun_dir", _sunToward);
 		var env = new Godot.Environment
 		{
 			BackgroundMode = Godot.Environment.BGMode.Sky,
@@ -110,7 +132,16 @@ public partial class Main : Node3D
 			LightVolumetricFogEnergy = 1.4f,
 		};
 		AddChild(sun);
-		sun.LookAt(sun.GlobalPosition - SunToward, Vector3.Up);
+		sun.LookAt(sun.GlobalPosition - _sunToward, Vector3.Up);
+
+		// Low sun = warmer and redder; higher sun = paler.
+		float warm = Mathf.Clamp(1f - _sunElevationDeg / 40f, 0f, 1f);
+		sun.LightColor = new Color("FFF0D2").Lerp(new Color("F2B574"), warm);
+
+		// Soft ground-bounce fill from behind the camera: lifts silhouettes without flattening the key light. No shadows.
+		var bounce = new DirectionalLight3D { LightColor = new Color("C9A97E"), LightEnergy = 0.55f, ShadowEnabled = false, LightSpecular = 0f };
+		AddChild(bounce);
+		bounce.LookAt(bounce.GlobalPosition + new Vector3(0.30f, 0.35f, -0.88f), Vector3.Up);
 	}
 
 	private void BuildGround()
@@ -175,22 +206,30 @@ public partial class Main : Node3D
 		root.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.08f, BottomRadius = 0.08f, Height = 1.6f }, Position = new Vector3(-2.2f, 3.4f, -0.6f), MaterialOverride = Matte(Petrol) });
 	}
 
+	/// Clusters of tilted, half-buried slabs: a few big forms with a scatter of small ones, not uniform litter.
 	private void BuildRocks()
 	{
 		var rng = new RandomNumberGenerator { Seed = 6 };
-		for (int i = 0; i < 24; i++)
+		for (int cluster = 0; cluster < 11; cluster++)
 		{
-			var size = new Vector3(rng.RandfRange(0.6f, 3.2f), rng.RandfRange(0.4f, 2.4f), rng.RandfRange(0.6f, 3.2f));
-			var px = rng.RandfRange(-45, 45); var pz = rng.RandfRange(-90, -4);
-			var pos = new Vector3(px, Terrain.HeightAt(px, pz) + size.Y * 0.3f, pz);
-			if (Mathf.Abs(pos.X) < 2.5f && pos.Z > -10) continue; // keep the start clear
-			AddChild(new MeshInstance3D
+			var centre = new Vector2(rng.RandfRange(-70, 70), rng.RandfRange(-130, -8));
+			if (Mathf.Abs(centre.X) < 6 && centre.Y > -14) continue;      // keep the start clear
+			if (centre.DistanceTo(new Vector2(7, -22)) < 18) continue;     // keep the station clear
+			int count = rng.RandiRange(3, 6);
+			for (int i = 0; i < count; i++)
 			{
-				Mesh = new BoxMesh { Size = size },
-				Position = pos,
-				RotationDegrees = new Vector3(rng.RandfRange(-8, 8), rng.RandfRange(0, 180), rng.RandfRange(-8, 8)),
-				MaterialOverride = Matte(i % 5 == 0 ? Slate : Petrol),
-			});
+				float big = i == 0 ? 1f : rng.RandfRange(0.25f, 0.6f);
+				var size = new Vector3(rng.RandfRange(1.2f, 3.4f), rng.RandfRange(1.4f, 4.5f), rng.RandfRange(1.2f, 3.4f)) * big * 1.6f;
+				float px = centre.X + rng.RandfRange(-5, 5), pz = centre.Y + rng.RandfRange(-5, 5);
+				var pos = new Vector3(px, Terrain.HeightAt(px, pz) + size.Y * 0.28f, pz);
+				AddChild(new MeshInstance3D
+				{
+					Mesh = new BoxMesh { Size = size },
+					Position = pos,
+					RotationDegrees = new Vector3(rng.RandfRange(-14, 14), rng.RandfRange(0, 180), rng.RandfRange(-14, 14)),
+					MaterialOverride = Matte(i % 3 == 0 ? Slate : Petrol),
+				});
+			}
 		}
 	}
 }

@@ -14,3 +14,5 @@ Known issues: the paper grain looks slightly like a fine weave when contrast-str
 planet is a sky-shader disc (no parallax); ground is still flat and featureless.
 
 - `lighting_pass1_1080p.png` - first lighting pass: real terrain relief, low soft-shadow sun, sky ambient, volumetric haze, SSAO, filmic tonemap, grade eased to 0.55
+- `lighting_pass2_sun9_1080p.png` - sun-facing parchment tint, wind ripples, rock clusters, lit planet, bounce light
+- `sun_4deg_top_22deg_bottom.png` - time-of-day comparison (`--sun=<elevation degrees>`; default is now 12)
