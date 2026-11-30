@@ -241,7 +241,7 @@ public static class Rocks
 		parent.AddChild(root);
 		var rng = new RandomNumberGenerator { Seed = 2026 };
 
-		bool ClearOfStation(float x, float z) => new Vector2(x, z).DistanceTo(station) > 13f;
+		bool ClearOfStation(float x, float z) => new Vector2(x, z).DistanceTo(station) > 13f && !Terrain.InGateFootprint(x, z, 12f);
 		// the opening view: a cone from the spawn toward the basin (12 degrees left of -Z, +-32 degrees)
 		bool InViewCone(float x, float z)
 		{
@@ -264,7 +264,7 @@ public static class Rocks
 		for (float x = -220f; x <= 160f; x += rng.RandfRange(7f, 16f))
 		{
 			float z = Terrain.EdgeZ(x) + rng.RandfRange(1f, 6f);
-			if (InViewCone(x, z) || Terrain.PlateauFactor(x, z) < 0.9f) continue;
+			if (InViewCone(x, z) || Terrain.PlateauFactor(x, z) < 0.9f || !ClearOfStation(x, z)) continue;
 			Place(root, Pick(rng, Family.SchistTor, Family.StonePillar, Family.CrackedRock), x, z, rng.RandfRange(1f, 2.6f), rng, collide: true);
 		}
 
@@ -312,7 +312,7 @@ public static class Rocks
 		for (int i = 0; i < 26; i++)
 		{
 			float x = spawn.X + rng.RandfRange(-130f, 130f), z = spawn.Y + rng.RandfRange(0f, 150f);
-			if (inViewCone(x, z) || new Vector2(x, z).DistanceTo(station) < 16f || new Vector2(x, z).DistanceTo(spawn) < 10f) continue;
+			if (inViewCone(x, z) || new Vector2(x, z).DistanceTo(station) < 16f || new Vector2(x, z).DistanceTo(spawn) < 10f || Terrain.InGateFootprint(x, z, 12f)) continue;
 			if (Terrain.PlateauFactor(x, z) < 0.95f) continue;
 			Place(root, Pick(rng, Family.Scree), x, z, rng.RandfRange(0.6f, 1.2f), rng, collide: false, alignToGround: true);
 		}
@@ -367,7 +367,7 @@ public static class Rocks
 				float r = Mathf.Lerp(2f, 50f, Mathf.Pow(rng.Randf(), 1.5f));
 				float a = rng.RandfRange(0, Mathf.Tau);
 				float x = spawn.X + Mathf.Cos(a) * r, z = spawn.Y + Mathf.Sin(a) * r;
-				if (new Vector2(x, z).DistanceTo(station) < 9f || Terrain.PlateauFactor(x, z) < 0.98f) continue;
+				if (new Vector2(x, z).DistanceTo(station) < 9f || Terrain.InGateFootprint(x, z, 12f) || Terrain.PlateauFactor(x, z) < 0.98f) continue;
 				float s = rng.RandfRange(0.03f, 0.11f) * (rng.Randf() < 0.07f ? 2.5f : 1f);
 				var basis = Basis.FromEuler(new Vector3(rng.RandfRange(-0.4f, 0.4f), rng.RandfRange(0, Mathf.Tau), rng.RandfRange(-0.4f, 0.4f))).Scaled(Vector3.One * s);
 				mm.SetInstanceTransform(placed++, new Transform3D(basis, new Vector3(x, Terrain.HeightAt(x, z) - s * 0.2f, z)) * part.Xf);

@@ -28,3 +28,4 @@ planet is a sky-shader disc (no parallax); ground is still flat and featureless.
 - `anomaly_noor_floaters.png` - anomaly rocks are now Noor's rounded generator stones (Mossy_forest_stone big, Rock pebbles)
 - `crag_in_terrain.png` - crags now rise out of terrain mounds (--crag=0); `floaters_lighter.png` - floating stones in a lighter range with underside bounce
 - `ring_structure*.png` - the ring rebuilt as a structure: stone segments, gaps, a missing piece, stepped footings on terrain mounds, haze at its real depth
+- `gate_banner_shot.png` - Tom's ring gate on the cliff edge: from its approach, it frames the giant ring and the island (`--gate`); `gate_from_spawn.png` - the gate as a destination seen from the start

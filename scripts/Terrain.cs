@@ -45,7 +45,7 @@ public partial class Terrain : Node3D
 	private static readonly (Vector2 c, float r)[] Pads = { (SpawnXZ, 5f), (StationXZ, 11f) };
 
 	/// 1 on the plateau, 0 in the basin. Cliff line wanders with noise; the drop widens to a long slope toward +X.
-	public static float EdgeZ(float x) => -62f + Edge.GetNoise2D(x, 0f) * 14f;
+	public static float EdgeZ(float x) => EdgeZStatic(x);
 
 	/// The plateau top tilts gently down toward the edge (higher behind you), so the lip sits below eye level
 	/// and the first view looks down into the basin instead of at a rise.
@@ -69,6 +69,51 @@ public partial class Terrain : Node3D
 	public static readonly Vector2 RingXZ = new(-380f, -2350f);
 	public const float RingRadius = 420f;
 	public static readonly float[] RingFeetX = { RingXZ.X - 0.8f * RingRadius, RingXZ.X + 0.8f * RingRadius };
+
+	/// Tom's ring gate (assets/landmarks/ring_gate.glb, a walkable version of the banner): on the plateau, its ring
+	/// ~10 m back from the cliff edge, turned so that looking through it from the steps frames the giant ring.
+	// x = -260: the model's base is ~260 x 150 m, so this keeps its right edge ~110 m clear of the spawn and station
+	public static readonly Vector2 GateXZ = new(-260f, EdgeZStatic(-260f) + 10f);
+	public static readonly float GateYaw = Mathf.Atan2(-(RingXZ.X - GateXZ.X), -(RingXZ.Y - GateXZ.Y));   // local -Z toward the giant ring
+	/// The model's steps end at local y = -2.2 around local z = 25; the ground in front of them is flattened to
+	/// exactly this height (GateGround) so you walk straight onto the bottom step. The model's origin is 2.2 m above it.
+	public static readonly float GateGround = PlateauHeight + Mathf.Clamp((GateXZ.Y + 35f - EdgeZStatic(GateXZ.X)) * 0.12f, 0f, 24f);
+
+	/// Local gate coordinates (x right, z toward the approach) to world xz.
+	public static Vector2 GateLocalToWorld(float lx, float lz)
+	{
+		float c = Mathf.Cos(GateYaw), s = Mathf.Sin(GateYaw);
+		return GateXZ + new Vector2(lx * c + lz * s, -lx * s + lz * c);
+	}
+
+	/// World xz to gate-local (x right, z toward the approach).
+	public static Vector2 GateWorldToLocal(float x, float z)
+	{
+		var d = new Vector2(x, z) - GateXZ;
+		float c = Mathf.Cos(GateYaw), s = Mathf.Sin(GateYaw);
+		return new Vector2(d.X * c - d.Y * s, d.X * s + d.Y * c);
+	}
+
+	/// Inside the gate model's footprint (its base of stone blocks), plus a margin: keep scattered rocks out.
+	public static bool InGateFootprint(float x, float z, float margin)
+	{
+		var l = GateWorldToLocal(x, z);
+		return l.X > -115f - margin && l.X < 146f + margin && l.Y > -47f - margin && l.Y < 107f + margin;
+	}
+
+	/// Weight 1 under the walkway and just in front of the steps, then a long fade into the tilted plateau
+	/// (a short fade left the approach as a sunken trench: the plateau rises ~12 cm per metre away from the edge).
+	private static float GatePadWeight(float x, float z)
+	{
+		var d = new Vector2(x, z) - GateXZ;
+		float c = Mathf.Cos(GateYaw), s = Mathf.Sin(GateYaw);
+		float lx = d.X * c - d.Y * s, lz = d.X * s + d.Y * c;   // world -> local
+		float inX = 1f - Mathf.SmoothStep(34f, 54f, Mathf.Abs(lx));
+		float inZ = Mathf.SmoothStep(-30f, -10f, lz) * (1f - Mathf.SmoothStep(32f, 120f, lz));
+		return inX * inZ;
+	}
+
+	private static float EdgeZStatic(float x) => -62f + Edge.GetNoise2D(x, 0f) * 14f;
 
 	private static float RingMounds(float x, float z)
 	{
@@ -139,6 +184,10 @@ public partial class Terrain : Node3D
 		foreach (var (c, r) in Pads)
 			flat = Mathf.Max(flat, 1f - Mathf.SmoothStep(r * 0.6f, r * 1.8f, new Vector2(x, z).DistanceTo(c)));
 		float h = plateau * (PlateauHeight + PlateauTilt(x, z)) + detail * (1f - flat) + Mathf.Max(CragMounds(x, z), RingMounds(x, z));
+
+		// the gate's approach: exactly flat at the bottom-step height, so there is no gap and no lip
+		float pad = GatePadWeight(x, z);
+		if (pad > 0f) h = Mathf.Lerp(h, GateGround, pad);
 
 		float edge = Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) / FarHalf;
 		return h * (1f - Mathf.SmoothStep(0.7f, 1f, edge));

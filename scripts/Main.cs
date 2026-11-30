@@ -14,6 +14,7 @@ namespace SpaceGame;
 ///   --autowalk=N      walk forward for N frames before the screenshot (tests footprints)
 ///   --gust            hold a full gust (tests blown dust)
 ///   --crag=i          stand in front of basin crag i (tests how crags meet the terrain)
+///   --gate            stand in front of the ring gate, looking through it (the banner shot)
 ///   --nopost / --nopaper   start with the post pass / paper texture disabled
 /// </summary>
 public partial class Main : Node3D
@@ -42,6 +43,13 @@ public partial class Main : Node3D
 				_teleport = new Vector2(float.Parse(p[0], System.Globalization.CultureInfo.InvariantCulture), float.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture));
 			}
 			else if (a == "--gust") forceGust = true;
+			else if (a == "--gate")
+			{
+				// stand in front of the ring gate's steps, looking through it (the banner shot)
+				_teleport = Terrain.GateLocalToWorld(-6f, 78f);
+				shotYaw = Mathf.RadToDeg(Terrain.GateYaw);
+				shotPitch = 3f;
+			}
 			else if (a.StartsWith("--crag="))
 			{
 				// stand 4 footprints south of crag i (it then lies ahead, -Z): checks how crags meet the ground
@@ -61,6 +69,7 @@ public partial class Main : Node3D
 		Landmarks.BuildMountains(this);
 		Landmarks.BuildHorizon(this);
 		Landmarks.BuildShelter(this, Terrain.StationXZ);
+		Gate.Build(this);
 		Rocks.Build(this, Terrain.SpawnXZ, Terrain.StationXZ);
 		BuildAnomalies();
 
