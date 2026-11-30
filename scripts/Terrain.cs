@@ -71,7 +71,7 @@ public partial class Terrain : Node3D
 			+ Fine.GetNoise2D(x, z) * 1.3f + Grit.GetNoise2D(x, z) * 0.12f;
 		// rocky crinkle: small sharp ridges that give the ground something to catch the low sun with
 		float rock = Rock.GetNoise2D(x, z);
-		detail += (Mathf.Pow(1f - Mathf.Abs(rock), 4f) - 0.3f) * 1.6f;
+		detail += (Mathf.Pow(1f - Mathf.Abs(rock), 2.5f) - 0.35f) * 0.9f;
 
 		// mid mesas and mega ridges only grow well away from the start
 		float midMask = Mathf.SmoothStep(250f, 1000f, dist);

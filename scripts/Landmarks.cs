@@ -124,7 +124,7 @@ public static class Landmarks
 					Position = new Vector3(px, Terrain.HeightAt(px, pz) + size.Y * 0.28f, pz),
 					RotationDegrees = new Vector3(rng.RandfRange(-14, 14), rng.RandfRange(0, 180), rng.RandfRange(-14, 14)),
 				};
-				rock.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = Palette.Matte(i % 3 == 0 ? Palette.Slate : Palette.Petrol) });
+				rock.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = Palette.Matte(i % 3 == 0 ? Palette.Petrol.Lerp(Palette.Slate, 0.35f) : Palette.Petrol) });
 				rock.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
 				parent.AddChild(rock);
 			}

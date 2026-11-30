@@ -11,6 +11,8 @@ namespace SpaceGame;
 ///   --sun=deg         sun elevation in degrees (default 12)
 ///   --yaw=deg --pitch=deg   camera framing for the screenshot (default 12 / -4)
 ///   --teleport=x,z    move the player there on frame 3 (tests the near-terrain patch following the player)
+///   --autowalk=N      walk forward for N frames before the screenshot (tests footprints)
+///   --gust            hold a full gust (tests blown dust)
 ///   --nopost / --nopaper   start with the post pass / paper texture disabled
 /// </summary>
 public partial class Main : Node3D
@@ -19,10 +21,13 @@ public partial class Main : Node3D
 	private int _frames;
 	private PlayerController _player = null!;
 	private Vector2? _teleport;   // test hook: move the player mid-run to exercise terrain streaming
+	private int _autoWalk;        // test hook: walk forward for this many frames, then take the screenshot
 
 	public override void _Ready()
 	{
 		float sunElevation = 12f, shotYaw = 12f, shotPitch = -4f;
+		bool forceGust = false;
+		int autoWalk = 0;
 		bool noPost = false, noPaper = false;
 		foreach (var a in OS.GetCmdlineUserArgs())
 		{
@@ -35,13 +40,16 @@ public partial class Main : Node3D
 				var p = a["--teleport=".Length..].Split(',');
 				_teleport = new Vector2(float.Parse(p[0], System.Globalization.CultureInfo.InvariantCulture), float.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture));
 			}
+			else if (a == "--gust") forceGust = true;
+			else if (a.StartsWith("--autowalk=")) autoWalk = int.Parse(a["--autowalk=".Length..]);
 			else if (a == "--nopost") noPost = true;
 			else if (a == "--nopaper") noPaper = true;
 		}
 
-		AddChild(new Atmosphere { SunElevationDeg = sunElevation });
+		AddChild(new Atmosphere { SunElevationDeg = sunElevation, ForceGust = forceGust });
 		var s = Terrain.SpawnXZ;
 		var player = new PlayerController { Position = new Vector3(s.X, Terrain.HeightAt(s.X, s.Y) + 0.05f, s.Y) };
+		AddChild(new Dust { Player = player });   // before Terrain: registers the footprint globals
 		AddChild(new Terrain { Follow = player });
 		Landmarks.BuildMountains(this);
 		Landmarks.BuildHorizon(this);
@@ -51,6 +59,7 @@ public partial class Main : Node3D
 
 		AddChild(player);
 		_player = player;
+		_autoWalk = autoWalk;
 
 		var post = new PostProcess();
 		AddChild(post);
@@ -70,8 +79,10 @@ public partial class Main : Node3D
 		_frames++;
 		if (_teleport is { } t && _frames == 3)
 			_player.GlobalPosition = new Vector3(t.X, Terrain.HeightAt(t.X, t.Y) + 0.3f, t.Y);
+		if (_autoWalk > 0) _player.AutoMove = _frames < _autoWalk ? new Vector2(0, -1) : Vector2.Zero;
 		// with a teleport, give the background rebuild time to finish and swap in
-		if (_frames < (_teleport != null ? 150 : 12)) return;
+		int wait = _teleport != null ? 150 : _autoWalk > 0 ? _autoWalk + 20 : 12;
+		if (_frames < wait) return;
 		GetViewport().GetTexture().GetImage().SavePng(_shotPath);
 		GD.Print($"screenshot written: {_shotPath}");
 		GetTree().Quit();

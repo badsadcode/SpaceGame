@@ -16,6 +16,18 @@ public partial class Atmosphere : Node
 	/// The sun direction of the active Atmosphere, for effects that need it (the lens flare).
 	public static Vector3 CurrentSunToward { get; private set; } = Vector3.Up;
 
+	/// Unit wind direction (horizontal) and current strength 0..1: a calm base plus occasional gusts.
+	/// Read by the player (push, brace), Dust (track fading, blown dust) and, via the "wind" global, the ground shader.
+	public static Vector3 WindDirection { get; private set; } = new Vector3(0.8f, 0f, 0.6f).Normalized();
+	public static float Gust { get; private set; } = BaseWind;
+
+	/// Test hook: hold a full gust (screenshots of the blown dust).
+	public bool ForceGust { get; init; }
+
+	private const float BaseWind = 0.25f;
+	private float _nextGustIn = 8f, _gustAge = -1f, _gustLength;
+	private readonly RandomNumberGenerator _rng = new() { Seed = 77 };
+
 	private ShaderMaterial _skyMat = null!;
 	private float _cloudDrift;
 	private float _cloudTimer;
@@ -30,7 +42,7 @@ public partial class Atmosphere : Node
 		SunToward = SunDirection(SunElevationDeg);
 		CurrentSunToward = SunToward;
 		SetGlobal("sun_dir", SunToward);
-		SetGlobal("wind", new Vector3(0.8f, 0.5f, 0.6f)); // xz direction (normalised in shader), y = strength 0..1
+		SetGlobal("wind", new Vector3(WindDirection.X, Gust, WindDirection.Z)); // xz direction, y = strength 0..1
 
 		_skyMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky.gdshader") };
 		_skyMat.SetShaderParameter("sun_dir", SunToward);
@@ -99,11 +111,36 @@ public partial class Atmosphere : Node
 
 	public override void _Process(double delta)
 	{
+		UpdateWind((float)delta);
 		_cloudDrift += CloudSpeed * (float)delta;
 		_cloudTimer += (float)delta;
 		if (_cloudTimer < CloudUpdateInterval) return;
 		_cloudTimer = 0f;
 		_skyMat.SetShaderParameter("cloud_drift", _cloudDrift);
+	}
+
+	/// Gusts: every 10-22 s the wind rises over a second or two, holds, and falls away (a smooth sin^2 envelope).
+	private void UpdateWind(float dt)
+	{
+		if (ForceGust) Gust = 1f;
+		else if (_gustAge < 0f)
+		{
+			_nextGustIn -= dt;
+			if (_nextGustIn <= 0f) { _gustAge = 0f; _gustLength = _rng.RandfRange(4f, 7f); }
+			Gust = BaseWind;
+		}
+		else
+		{
+			_gustAge += dt;
+			float t = _gustAge / _gustLength;
+			if (t >= 1f) { _gustAge = -1f; _nextGustIn = _rng.RandfRange(10f, 22f); Gust = BaseWind; }
+			else
+			{
+				float env = Mathf.Sin(t * Mathf.Pi);
+				Gust = Mathf.Lerp(BaseWind, 1f, env * env);
+			}
+		}
+		RenderingServer.GlobalShaderParameterSet("wind", new Vector3(WindDirection.X, Gust, WindDirection.Z));
 	}
 
 	private static Vector3 SunDirection(float elevationDeg)

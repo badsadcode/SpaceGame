@@ -15,6 +15,7 @@ a small test landscape and judge the look.
 | W A S D | Walk |
 | Shift | Sprint |
 | Space | Jump (small hop) |
+| C (hold) | Crouch - brace against wind gusts |
 | Mouse | Look |
 | Esc | Release / capture the mouse |
 | F1 | Toggle the palette + paper post-processing (before/after) |
@@ -30,7 +31,7 @@ Windows 10/11, 64-bit, a GPU with Vulkan support.
 ## Known limitations
 
 - Performance has not been measured on real hardware. Shadows, volumetric haze and ambient occlusion are all on.
-- Footprints, wind-blown dust, climbing, interactions and the whole story are not implemented yet.
+- Climbing, interactions and the whole story are not implemented yet.
 - There is no sound.
 - Unsigned build: Windows SmartScreen may warn you the first time.
 

@@ -3,7 +3,8 @@ using Godot;
 namespace SpaceGame;
 
 /// <summary>
-/// Third-person surveyor: WASD walk (Shift sprint), mouse look, spring-arm camera.
+/// Third-person surveyor: WASD walk (Shift sprint, C crouch, Space hop), mouse look, spring-arm camera.
+/// Gusts push you downwind unless you crouch; every step raises Footstep for the dust system.
 /// The visible body is the BadCharacters GLB; if it is missing we fall back to a capsule so the scene still runs.
 /// </summary>
 public partial class PlayerController : CharacterBody3D
@@ -111,18 +112,48 @@ public partial class PlayerController : CharacterBody3D
 	/// Turn the body to face where the camera looks (the model's front is +Z, the camera looks down -Z).
 	private void FaceCameraDirection() => _model.Rotation = new Vector3(0, _yaw + Mathf.Pi, 0);
 
+	[Export] public float CrouchSpeed = 1.5f;
+	/// How hard a full gust shoves a standing surveyor (m/s). Crouching braces against it.
+	[Export] public float GustPush = 1.6f;
+
+	/// Raised once per step on the ground: foot position, walking direction, strength 0..1 (crouched steps are softer).
+	public event System.Action<Vector3, Vector3, float>? Footstep;
+
+	/// Test hook: overrides keyboard movement (x = right, y = back) when non-zero.
+	public Vector2 AutoMove { get; set; }
+
+	public bool Crouching { get; private set; }
+
+	private float _strideLeft;
+	private bool _leftFoot;
+	private float _shakeT;
+
 	public override void _PhysicsProcess(double delta)
 	{
-		var input = Input.GetVector("move_left", "move_right", "move_forward", "move_back");
+		float dt = (float)delta;
+		var input = AutoMove != Vector2.Zero ? AutoMove : Input.GetVector("move_left", "move_right", "move_forward", "move_back");
 		var basis = new Basis(Vector3.Up, _yaw);
 		var dir = basis * new Vector3(input.X, 0, input.Y);
-		float speed = Input.IsActionPressed("sprint") ? SprintSpeed : WalkSpeed;
+		bool grounded = IsOnFloor();
+
+		Crouching = grounded && Input.IsActionPressed("crouch");
+		bool sprinting = !Crouching && Input.IsActionPressed("sprint");
+		float speed = Crouching ? CrouchSpeed : sprinting ? SprintSpeed : WalkSpeed;
 
 		var v = Velocity;
 		v.X = dir.X * speed;
 		v.Z = dir.Z * speed;
-		bool grounded = IsOnFloor();
-		if (grounded && Input.IsActionJustPressed("jump"))
+
+		// Gusts push a standing surveyor downwind; crouching braces against them.
+		float gust = Mathf.Clamp((Atmosphere.Gust - 0.35f) / 0.65f, 0f, 1f);
+		if (grounded && !Crouching)
+		{
+			var push = Atmosphere.WindDirection * GustPush * gust;
+			v.X += push.X;
+			v.Z += push.Z;
+		}
+
+		if (grounded && Input.IsActionJustPressed("jump") && !Crouching)
 		{
 			v.Y = JumpVelocity;
 			_jumping = true;
@@ -133,18 +164,45 @@ public partial class PlayerController : CharacterBody3D
 			_jumping = false;
 		}
 		else
-			v.Y -= 9.8f * (float)delta;
+			v.Y -= 9.8f * dt;
 		Velocity = v;
 		MoveAndSlide();
-		UpdateFocus((float)delta);
+		UpdateFocus(dt);
+		UpdateShake(dt, gust);
 
-		if (dir.LengthSquared() > 0.001f)
+		bool moving = dir.LengthSquared() > 0.001f;
+		if (moving)
 		{
 			// Character faces +Z (BadCharacters convention).
 			float target = Mathf.Atan2(dir.X, dir.Z);
-			_model.Rotation = new Vector3(0, Mathf.LerpAngle(_model.Rotation.Y, target, 10f * (float)delta), 0);
+			_model.Rotation = new Vector3(0, Mathf.LerpAngle(_model.Rotation.Y, target, 10f * dt), 0);
 		}
-		PlayLocomotion(dir.LengthSquared() > 0.001f, speed > WalkSpeed + 0.1f);
+		UpdateFootsteps(dt, moving && grounded, dir, speed);
+		PlayLocomotion(moving, sprinting);
+	}
+
+	/// Distance-based steps: a stride's worth of ground covered = one footprint, alternating feet.
+	private void UpdateFootsteps(float dt, bool walking, Vector3 dir, float speed)
+	{
+		if (!walking) { _strideLeft = 0.2f; return; }
+		float stride = Crouching ? 0.45f : speed > WalkSpeed + 0.1f ? 1.05f : 0.72f;
+		_strideLeft -= speed * dt;
+		if (_strideLeft > 0f) return;
+		_strideLeft += stride;
+		_leftFoot = !_leftFoot;
+		var fwd = dir.Normalized();
+		var side = new Vector3(-fwd.Z, 0, fwd.X) * (_leftFoot ? 0.13f : -0.13f);
+		Footstep?.Invoke(GlobalPosition + side, fwd, Crouching ? 0.6f : 1f);
+	}
+
+	/// A faint wobble in strong wind; much less when braced. Rotation only, so the frame never slides around.
+	private void UpdateShake(float dt, float gust)
+	{
+		_shakeT += dt;
+		float amount = gust * (Crouching ? 0.15f : 1f) * 0.012f;
+		float n1 = Mathf.Sin(_shakeT * 7.3f) * 0.6f + Mathf.Sin(_shakeT * 13.1f) * 0.4f;
+		float n2 = Mathf.Sin(_shakeT * 5.9f + 1.3f) * 0.6f + Mathf.Sin(_shakeT * 11.7f) * 0.4f;
+		_pivot.Rotation = new Vector3(_pitch + n1 * amount, _yaw + n2 * amount, n2 * amount * 0.5f);
 	}
 
 	private bool _jumping;
@@ -166,7 +224,9 @@ public partial class PlayerController : CharacterBody3D
 	private void PlayLocomotion(bool moving, bool sprinting)
 	{
 		if (_anim == null) return;
-		string want = _jumping && _anim.HasAnimation("Jump") ? "Jump" : !moving ? "Idle" : sprinting ? "Run" : "Walk";
+		string want = _jumping && _anim.HasAnimation("Jump") ? "Jump"
+			: Crouching ? (moving ? "CrouchWalk" : "Crouch")
+			: !moving ? "Idle" : sprinting ? "Run" : "Walk";
 		if (_anim.HasAnimation(want) && _anim.CurrentAnimation != want)
 		{
 			var a = _anim.GetAnimation(want);

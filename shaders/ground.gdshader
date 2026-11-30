@@ -5,6 +5,8 @@ shader_type spatial;
 
 global uniform vec3 sun_dir;   // direction TOWARD the sun (world space)
 global uniform vec3 wind;      // xz = unit wind direction, y = strength 0..1
+global uniform sampler2D trail_tex;  // footprint depth 0..1 around the player (see Dust.cs)
+global uniform vec4 trail_rect;      // xy = world min corner, z = size in metres, w = 1/size
 
 varying vec3 wp;
 varying float vdist;
@@ -40,6 +42,17 @@ void fragment() {
 	float amp = 0.22 * flatness * (0.4 + 0.6 * vnoise(wp.xz * 0.08));
 	vec3 grad = vec3(wd.x, 0.0, wd.y) * cos(ph) * 2.2 * amp;
 	vec3 pn = normalize(wn - grad);
+
+	// Footprints: depth from the trail map; its gradient tilts the normal like a shallow dent with soft walls.
+	vec2 tuv = (wp.xz - trail_rect.xy) * trail_rect.w;
+	float print_depth = 0.0;
+	if (all(greaterThan(tuv, vec2(0.0))) && all(lessThan(tuv, vec2(1.0)))) {
+		float px = 1.0 / 512.0;
+		print_depth = texture(trail_tex, tuv).r;
+		float dx = texture(trail_tex, tuv + vec2(px, 0.0)).r - texture(trail_tex, tuv - vec2(px, 0.0)).r;
+		float dz = texture(trail_tex, tuv + vec2(0.0, px)).r - texture(trail_tex, tuv - vec2(0.0, px)).r;
+		pn = normalize(pn + vec3(dx, 0.0, dz) * 1.6);
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(pn, 0.0)).xyz);
 
 	// base: charcoal troughs to slate highs; faint strata by height
@@ -52,6 +65,15 @@ void fragment() {
 	c = mix(c, PAL_PARCH * 0.85, smoothstep(0.35, 0.95, facing) * 0.55);
 	float steep = smoothstep(0.55, 0.3, wn.y);
 	c = mix(c, PAL_PETROL, steep * 0.7);
+
+	// pressed dust is darker and smoother
+	c *= 1.0 - print_depth * 0.28;
+
+	// Drifting dust streaks: faint pale bands sliding downwind, only near the player and only in gusts.
+	vec2 q = vec2(dot(wp.xz, wd), dot(wp.xz, vec2(-wd.y, wd.x)));
+	float streak = vnoise(vec2(q.x * 0.35 - TIME * 3.0, q.y * 2.6)) * vnoise(vec2(q.x * 0.07 - TIME * 0.9, q.y * 0.45));
+	float gust = smoothstep(0.35, 1.0, wind.y);
+	c = mix(c, PAL_FADED, smoothstep(0.3, 0.7, streak) * gust * 0.4 * flatness);
 
 	ALBEDO = pow(c, vec3(2.2));
 	ROUGHNESS = 1.0;
