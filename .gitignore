@@ -5,3 +5,5 @@ obj/
 *.translation
 export/
 .vs/
+build/
+*.zip
