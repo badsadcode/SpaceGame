@@ -43,6 +43,7 @@ public partial class Atmosphere : Node
 		CurrentSunToward = SunToward;
 		SetGlobal("sun_dir", SunToward);
 		SetGlobal("wind", new Vector3(WindDirection.X, Gust, WindDirection.Z)); // xz direction, y = strength 0..1
+		RenderingServer.GlobalShaderParameterAdd("cloud_shadow", RenderingServer.GlobalShaderParameterType.Vec4, CloudShadow());
 
 		_skyMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky.gdshader") };
 		_skyMat.SetShaderParameter("sun_dir", SunToward);
@@ -61,11 +62,16 @@ public partial class Atmosphere : Node
 			SsaoRadius = 2.5f,
 			SsaoIntensity = 2.2f,
 			SsaoPower = 1.6f,
+			// Screen-space indirect light: sunlit slopes bounce warm light into shadowed rock (as in Thornwake_Rewrite).
+			SsilEnabled = true,
+			SsilRadius = 6f,
+			SsilIntensity = 0.8f,
 			GlowEnabled = true,
 			GlowIntensity = 0.5f,
 			GlowStrength = 0.9f,
 			GlowBloom = 0.0f,
-			GlowHdrThreshold = 1.1f,
+			GlowHdrThreshold = 1.05f,
+			GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Softlight,
 			AdjustmentEnabled = true,
 			AdjustmentContrast = 1.1f,
 			// Distance haze takes its colour from the sky (aerial perspective), plus volumetric scattering near the player.
@@ -73,6 +79,7 @@ public partial class Atmosphere : Node
 			FogLightColor = Palette.Faded,
 			FogDensity = 0.00045f,
 			FogSkyAffect = 0.0f,
+			FogSunScatter = 0.2f,                 // haze glows toward the sun
 			FogAerialPerspective = 0.45f,
 			// Mist pooled in the basin: ridges rise out of it, the plateau stands above it.
 			// Godot adds density linearly with depth below FogHeight, so keep this tiny: at the basin floor it is
@@ -84,6 +91,7 @@ public partial class Atmosphere : Node
 			VolumetricFogAlbedo = Palette.Slate,
 			VolumetricFogLength = 220f,
 			VolumetricFogAnisotropy = 0.55f,
+			VolumetricFogAmbientInject = 1f,      // the sky lights the air too, not only the sun
 		};
 		AddChild(new WorldEnvironment { Environment = env });
 
@@ -109,14 +117,43 @@ public partial class Atmosphere : Node
 		bounce.LookAt(bounce.GlobalPosition + new Vector3(0.30f, 0.35f, -0.88f), Vector3.Up);
 	}
 
+	private Vector2 _cloudShadowDrift;
+	private MeshInstance3D? _shafts;
+	private const float CloudShadowScale = 1f / 900f;   // cloud features ~1 km across
+	private const float CloudShadowSpeed = 9f;           // m/s at the cloud deck, along the wind
+
+	private Vector4 CloudShadow() => new(_cloudShadowDrift.X, _cloudShadowDrift.Y, 0.85f, CloudShadowScale);
+
 	public override void _Process(double delta)
 	{
 		UpdateWind((float)delta);
+		_cloudShadowDrift -= new Vector2(WindDirection.X, WindDirection.Z) * CloudShadowSpeed * CloudShadowScale * (float)delta;
+		RenderingServer.GlobalShaderParameterSet("cloud_shadow", CloudShadow());
+		AttachSunShafts();
 		_cloudDrift += CloudSpeed * (float)delta;
 		_cloudTimer += (float)delta;
 		if (_cloudTimer < CloudUpdateInterval) return;
 		_cloudTimer = 0f;
 		_skyMat.SetShaderParameter("cloud_drift", _cloudDrift);
+	}
+
+	/// The sun-shaft pass is a full-screen quad parented to the active camera (created once a camera exists).
+	private void AttachSunShafts()
+	{
+		if (_shafts != null) return;
+		var cam = GetViewport().GetCamera3D();
+		if (cam == null) return;
+		var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sunshafts.gdshader") };
+		mat.SetShaderParameter("sun_direction", SunToward);
+		mat.SetShaderParameter("sun_color", new Color("F6D9A6"));
+		_shafts = new MeshInstance3D
+		{
+			Mesh = new QuadMesh { Size = new Vector2(2, 2) },
+			MaterialOverride = mat,
+			ExtraCullMargin = 16384f,   // never frustum-culled: it covers the screen from any camera
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+		};
+		cam.AddChild(_shafts);
 	}
 
 	/// Gusts: every 10-22 s the wind rises over a second or two, holds, and falls away (a smooth sin^2 envelope).

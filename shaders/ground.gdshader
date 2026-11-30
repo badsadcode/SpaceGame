@@ -2,6 +2,7 @@ shader_type spatial;
 // Matte dust and stone, authored in the palette and lit by the real directional light.
 // Sun-facing slopes lean toward parchment, steep faces go dark and rocky, wind ripples run across the flats.
 #include "palette.gdshaderinc"
+#include "cloudshadow.gdshaderinc"
 
 global uniform vec3 sun_dir;   // direction TOWARD the sun (world space)
 global uniform vec3 wind;      // xz = unit wind direction, y = strength 0..1
@@ -75,6 +76,7 @@ void fragment() {
 	float gust = smoothstep(0.35, 1.0, wind.y);
 	c = mix(c, PAL_FADED, smoothstep(0.3, 0.7, streak) * gust * 0.4 * flatness);
 
+	c *= 1.0 - cloud_shadow_at(wp, normalize(sun_dir)) * 0.45;
 	ALBEDO = pow(c, vec3(2.2));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

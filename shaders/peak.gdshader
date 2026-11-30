@@ -2,6 +2,7 @@ shader_type spatial;
 // Basin crags built from Tom's "Snowy peaks" (scaled ~18-40x). Rock and snow surfaces use this shader with different
 // base colours. They write their own, lighter haze (FOG output) so they keep their shape at 1-2 km.
 #include "palette.gdshaderinc"
+#include "cloudshadow.gdshaderinc"
 
 global uniform vec3 sun_dir;
 
@@ -30,6 +31,7 @@ void fragment() {
 	vec3 c = base_color * mix(0.8, 1.08, n);
 	float facing = clamp(dot(normalize(wn), normalize(sun_dir)), 0.0, 1.0);
 	c = mix(c, PAL_PARCH * 0.9, smoothstep(0.3, 0.95, facing) * 0.35);
+	c *= 1.0 - cloud_shadow_at(wp, normalize(sun_dir)) * 0.4;
 	ALBEDO = pow(c, vec3(2.2));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

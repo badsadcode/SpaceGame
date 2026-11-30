@@ -31,9 +31,12 @@ void sky() {
 	float bands = smoothstep(0.55, 0.85, band) * smoothstep(0.02, 0.22, h) * (1.0 - smoothstep(0.35, 0.7, h));
 	col = mix(col, mix(lin(PAL_FADED), lin(PAL_PARCH), 0.45), bands * 0.5);
 
-	// subdued sun glow
+	// the sun: a small bright (HDR) disc and a soft halo. The disc is what the sun shafts gather and glow picks up;
+	// the tonemapper and the palette grade bring it back into parchment.
 	float sd = max(dot(d, normalize(sun_dir)), 0.0);
 	col += lin(PAL_PARCH) * pow(sd, 90.0) * 0.35;
+	col += lin(PAL_PARCH) * smoothstep(0.99985, 0.99993, sd) * 9.0;   // disc, ~0.9 degrees across
+	col += lin(PAL_PARCH) * pow(sd, 1400.0) * 1.6;                    // tight halo
 
 	// the neighbouring planet: banded disc, lit from the sun side, swallowed at the limb
 	vec3 pdir = normalize(planet_dir);

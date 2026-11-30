@@ -2,6 +2,7 @@ shader_type spatial;
 // Rocks (Tom's kit): palette colours, baked cavity from vertex colour, optional strata, dust settling on top faces
 // so they sit IN the ground, and the same sun-facing parchment lean as the terrain.
 #include "palette.gdshaderinc"
+#include "cloudshadow.gdshaderinc"
 
 global uniform vec3 sun_dir;
 
@@ -49,6 +50,7 @@ void fragment() {
 	float facing = clamp(dot(n_w, normalize(sun_dir)), 0.0, 1.0);
 	c = mix(c, PAL_PARCH * 0.8, smoothstep(0.4, 0.95, facing) * 0.4);
 
+	c *= 1.0 - cloud_shadow_at(wp, normalize(sun_dir)) * 0.45;
 	ALBEDO = pow(c, vec3(2.2));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.15;
