@@ -11,24 +11,32 @@ namespace SpaceGame;
 /// </summary>
 public static class Rocks
 {
-	public enum Family { AngularBoulder, CrackedRock, LayeredSandstone, SchistTor, StonePillar }
+	public enum Family { AngularBoulder, CrackedRock, LayeredSandstone, SchistTor, StonePillar, Scree, SnowyPeak }
 
-	private static readonly string[] FileNames = { "Angular_boulder", "Cracked_rock", "Layered_sandstone", "Schist_tor", "Stone_pillar" };
+	private static readonly (string file, int variants)[] Files =
+	{
+		("Angular_boulder", 5), ("Cracked_rock", 5), ("Layered_sandstone", 5), ("Schist_tor", 5), ("Stone_pillar", 5),
+		("Scree", 8), ("Snowy_peaks", 5),
+	};
 
 	// Visibility ranges per LOD (metres). Margins give a little hysteresis so rocks don't flicker at a boundary.
 	private static readonly (float begin, float end)[] LodRanges = { (0f, 50f), (50f, 150f), (150f, 900f) };
 	private const float LodMargin = 4f;
 
+	/// One mesh of a LOD, with the transform the exporter put on its node (relative to the GLB root).
+	private readonly record struct Part(Mesh Mesh, Transform3D Xf);
+
 	private sealed class Variant
 	{
 		public required Family Family;
-		public readonly Mesh[] Lods = new Mesh[3];
-		public Transform3D MeshXf = Transform3D.Identity; // any transform the exporter put on the mesh node
+		public readonly Part[][] Lods = new Part[3][];   // a LOD may consist of several meshes (Snowy peaks LOD0 has five)
 		public Shape3D? Hull;
+		public Transform3D HullXf = Transform3D.Identity;
 	}
 
-	private static readonly List<Variant> Variants = new();
-	private static readonly Dictionary<Family, ShaderMaterial> Materials = new();
+	private static readonly Dictionary<Family, List<Variant>> Variants = new();
+	private static readonly Dictionary<Family, Material> Materials = new();
+	private static Material _snow = null!;
 
 	private static void EnsureLoaded()
 	{
@@ -47,66 +55,110 @@ public static class Rocks
 		Materials[Family.LayeredSandstone] = Mat(Palette.Petrol, Palette.Faded, strata: 1f);
 		Materials[Family.SchistTor] = Mat(Palette.Charcoal, Palette.Petrol.Lerp(Palette.Slate, 0.4f));
 		Materials[Family.StonePillar] = Mat(Palette.Charcoal, Palette.Petrol.Lerp(Palette.Slate, 0.3f));
+		Materials[Family.Scree] = Mat(Palette.Charcoal, Palette.Petrol.Lerp(Palette.Slate, 0.5f));
 
-		for (int f = 0; f < FileNames.Length; f++)
-			for (int v = 1; v <= 5; v++)
+		var peak = GD.Load<Shader>("res://shaders/peak.gdshader");
+		var peakRock = new ShaderMaterial { Shader = peak };
+		peakRock.SetShaderParameter("base_color", Palette.Slate.Lerp(Palette.Petrol, 0.35f));
+		Materials[Family.SnowyPeak] = peakRock;
+		var snow = new ShaderMaterial { Shader = peak };
+		snow.SetShaderParameter("base_color", Palette.Parchment);   // the palette has no white: snow is parchment
+		_snow = snow;
+
+		for (int f = 0; f < Files.Length; f++)
+		{
+			var list = new List<Variant>();
+			for (int v = 1; v <= Files[f].variants; v++)
 			{
 				var variant = new Variant { Family = (Family)f };
 				for (int lod = 0; lod < 3; lod++)
+					variant.Lods[lod] = LoadParts($"res://assets/rocks/{Files[f].file}_0{v}_LOD{lod}.glb");
+				// collision hull from the simplest LOD (scree is ankle-high rubble you walk over: no hull)
+				if ((Family)f != Family.Scree)
 				{
-					var (mesh, xf) = LoadMesh($"res://assets/rocks/{FileNames[f]}_0{v}_LOD{lod}.glb");
-					variant.Lods[lod] = mesh;
-					if (lod == 0) variant.MeshXf = xf;
+					variant.Hull = variant.Lods[2][0].Mesh.CreateConvexShape(true, true);
+					variant.HullXf = variant.Lods[2][0].Xf;
 				}
-				variant.Hull = variant.Lods[2].CreateConvexShape(true, true);
-				Variants.Add(variant);
+				list.Add(variant);
 			}
+			Variants[(Family)f] = list;
+		}
 	}
 
-	/// The GLB root holds one MeshInstance3D; keep its mesh and its transform relative to the root.
-	private static (Mesh, Transform3D) LoadMesh(string path)
+	/// Every MeshInstance3D in the GLB, with its transform relative to the GLB root.
+	private static Part[] LoadParts(string path)
 	{
 		var root = GD.Load<PackedScene>(path).Instantiate<Node3D>();
-		var mi = root as MeshInstance3D ?? (MeshInstance3D)root.FindChildren("*", "MeshInstance3D", true, false)[0];
-		var xf = Transform3D.Identity;
-		for (Node? n = mi; n != null && n != root; n = n.GetParent()) xf = ((Node3D)n).Transform * xf;
-		var mesh = mi.Mesh;
+		var parts = new List<Part>();
+		var found = root.FindChildren("*", "MeshInstance3D", true, false);
+		if (root is MeshInstance3D self) found.Insert(0, self);
+		foreach (var node in found)
+		{
+			var mi = (MeshInstance3D)node;
+			var xf = Transform3D.Identity;
+			for (Node? n = mi; n != null && n != root; n = n.GetParent()) xf = ((Node3D)n).Transform * xf;
+			parts.Add(new Part(mi.Mesh, xf));
+		}
 		root.Free();
-		return (mesh, xf);
+		return parts.ToArray();
 	}
 
 	private static Variant Pick(RandomNumberGenerator rng, params Family[] families)
 	{
-		var fam = families[rng.RandiRange(0, families.Length - 1)];
-		return Variants[(int)fam * 5 + rng.RandiRange(0, 4)];
+		var list = Variants[families[rng.RandiRange(0, families.Length - 1)]];
+		return list[rng.RandiRange(0, list.Count - 1)];
 	}
 
+	/// Per-surface material: the kit names its materials "Rock" and "Snow".
+	private static Material SurfaceMaterial(Variant v, Material? original) =>
+		original?.ResourceName == "Snow" ? _snow : Materials[v.Family];
+
+	private static Vector3 TerrainNormal(float x, float z) =>
+		new Vector3(Terrain.HeightAt(x - 1f, z) - Terrain.HeightAt(x + 1f, z), 2f, Terrain.HeightAt(x, z - 1f) - Terrain.HeightAt(x, z + 1f)).Normalized();
+
 	/// Place one rock on the terrain: random heading, a slight lean, sunk a little so it never floats on slopes.
-	private static void Place(Node3D parent, Variant v, float x, float z, float scale, RandomNumberGenerator rng, bool collide)
+	/// alignToGround tilts it to the terrain normal (scree lies on the slope). lodRanges overrides the defaults.
+	private static void Place(Node3D parent, Variant v, float x, float z, float scale, RandomNumberGenerator rng, bool collide,
+		bool alignToGround = false, (float begin, float end)[]? lodRanges = null, float sinkOverride = -1f, float widen = 1f)
 	{
 		float y = Terrain.HeightAt(x, z);
 		// slope-aware sink: on steep ground the downhill side would otherwise hang in the air
 		float slope = Mathf.Abs(Terrain.HeightAt(x + 1f, z) - Terrain.HeightAt(x - 1f, z)) + Mathf.Abs(Terrain.HeightAt(x, z + 1f) - Terrain.HeightAt(x, z - 1f));
-		float sink = scale * (0.12f + Mathf.Min(slope, 2f) * 0.18f);
-		var basis = Basis.FromEuler(new Vector3(rng.RandfRange(-0.08f, 0.08f), rng.RandfRange(0, Mathf.Tau), rng.RandfRange(-0.08f, 0.08f))).Scaled(Vector3.One * scale);
+		float sink = sinkOverride >= 0f ? sinkOverride : scale * (alignToGround ? 0.05f : 0.12f + Mathf.Min(slope, 2f) * 0.18f);
+		var basis = Basis.FromEuler(new Vector3(rng.RandfRange(-0.08f, 0.08f), rng.RandfRange(0, Mathf.Tau), rng.RandfRange(-0.08f, 0.08f)));
+		if (alignToGround)
+		{
+			var up = TerrainNormal(x, z);
+			var tilt = new Basis(new Quaternion(Vector3.Up, up));
+			basis = tilt * Basis.FromEuler(new Vector3(0, rng.RandfRange(0, Mathf.Tau), 0));
+		}
+		// widen > 1 stretches the footprint but not the height (a boulder becomes a massif)
+		basis = basis * Basis.FromScale(new Vector3(scale * widen, scale, scale * widen));
 		var rock = new Node3D { Transform = new Transform3D(basis, new Vector3(x, y - sink, z)) };
+		var ranges = lodRanges ?? LodRanges;
 		for (int lod = 0; lod < 3; lod++)
 		{
-			rock.AddChild(new MeshInstance3D
+			float end = lodRanges != null ? ranges[lod].end : ranges[lod].end * Mathf.Max(1f, scale * 0.6f); // big rocks stay detailed further out
+			foreach (var part in v.Lods[lod])
 			{
-				Mesh = v.Lods[lod],
-				Transform = v.MeshXf,
-				MaterialOverride = Materials[v.Family],
-				VisibilityRangeBegin = LodRanges[lod].begin,
-				VisibilityRangeBeginMargin = lod == 0 ? 0f : LodMargin,
-				VisibilityRangeEnd = LodRanges[lod].end * Mathf.Max(1f, scale * 0.6f), // big rocks stay detailed further out
-				VisibilityRangeEndMargin = LodMargin,
-				CastShadow = lod == 2 ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
-			});
+				var mi = new MeshInstance3D
+				{
+					Mesh = part.Mesh,
+					Transform = part.Xf,
+					VisibilityRangeBegin = ranges[lod].begin,
+					VisibilityRangeBeginMargin = lod == 0 ? 0f : LodMargin,
+					VisibilityRangeEnd = end,
+					VisibilityRangeEndMargin = LodMargin,
+					CastShadow = lod == 2 ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+				};
+				for (int sfc = 0; sfc < part.Mesh.GetSurfaceCount(); sfc++)
+					mi.SetSurfaceOverrideMaterial(sfc, SurfaceMaterial(v, part.Mesh.SurfaceGetMaterial(sfc)));
+				rock.AddChild(mi);
+			}
 		}
 		if (collide && v.Hull != null)
 		{
-			var body = new StaticBody3D { Transform = v.MeshXf };
+			var body = new StaticBody3D { Transform = v.HullXf };
 			body.AddChild(new CollisionShape3D { Shape = v.Hull });
 			rock.AddChild(body);
 		}
@@ -138,7 +190,7 @@ public static class Rocks
 			(new(5.6f, -6.8f), Family.CrackedRock, 0.95f), (new(7.5f, -2.5f), Family.AngularBoulder, 1.15f),
 		};
 		foreach (var (at, f, s) in framing)
-			Place(root, Variants[(int)f * 5 + rng.RandiRange(0, 4)], spawn.X + at.X, spawn.Y + at.Y, s, rng, collide: true);
+			Place(root, Variants[f][rng.RandiRange(0, 4)], spawn.X + at.X, spawn.Y + at.Y, s, rng, collide: true);
 
 		// 2) tors and pillars along the cliff lip, leaving the view open
 		for (float x = -220f; x <= 160f; x += rng.RandfRange(7f, 16f))
@@ -174,7 +226,59 @@ public static class Rocks
 			Place(root, Pick(rng, Family.AngularBoulder, Family.CrackedRock, Family.LayeredSandstone, Family.SchistTor, Family.StonePillar), x, z, s, rng, collide: true);
 		}
 
+		BuildScree(root, spawn, station, rng, InViewCone);
+		BuildPeaks(root, rng);
 		BuildPebbles(root, spawn, station, rng);
+	}
+
+	/// Rubble fields: talus along the foot of the cliff, aprons around the plateau clusters, and a scatter across the basin.
+	private static void BuildScree(Node3D root, Vector2 spawn, Vector2 station, RandomNumberGenerator rng, System.Func<float, float, bool> inViewCone)
+	{
+		// talus at the cliff foot (the steep stretch is ~30 m wide; rubble collects below it)
+		for (float x = -200f; x <= 120f; x += rng.RandfRange(9f, 15f))
+		{
+			float z = Terrain.EdgeZ(x) - rng.RandfRange(30f, 55f);
+			Place(root, Pick(rng, Family.Scree), x, z, rng.RandfRange(0.9f, 1.6f), rng, collide: false, alignToGround: true);
+		}
+		// aprons on the plateau, out of the opening view and away from the station
+		for (int i = 0; i < 26; i++)
+		{
+			float x = spawn.X + rng.RandfRange(-130f, 130f), z = spawn.Y + rng.RandfRange(0f, 150f);
+			if (inViewCone(x, z) || new Vector2(x, z).DistanceTo(station) < 16f || new Vector2(x, z).DistanceTo(spawn) < 10f) continue;
+			if (Terrain.PlateauFactor(x, z) < 0.95f) continue;
+			Place(root, Pick(rng, Family.Scree), x, z, rng.RandfRange(0.6f, 1.2f), rng, collide: false, alignToGround: true);
+		}
+		// basin
+		for (int i = 0; i < 140; i++)
+		{
+			float r = Mathf.Lerp(80f, 1300f, Mathf.Sqrt(rng.Randf()));
+			float a = rng.RandfRange(-Mathf.Pi, Mathf.Pi);
+			float x = spawn.X + Mathf.Sin(a) * r, z = spawn.Y - Mathf.Abs(Mathf.Cos(a)) * r * 0.9f - 30f;
+			if (Terrain.PlateauFactor(x, z) > 0.2f) continue;
+			Place(root, Pick(rng, Family.Scree), x, z, rng.RandfRange(0.8f, 1.8f), rng, collide: false, alignToGround: true);
+		}
+	}
+
+	/// Craggy hills in the basin, 0.5-2.2 km out: Tom's snowy peaks scaled 18-40x (roughly 70-170 m tall).
+	/// (At 100x+ as true mountains their chunky shape read as floating blocks; at this scale it reads as crags.)
+	/// Parchment "snow" reads as pale mineral crust. Their own lighter haze, no shadows (too far to matter).
+	private static void BuildPeaks(Node3D root, RandomNumberGenerator rng)
+	{
+		var ranges = new (float, float)[] { (0f, 700f), (700f, 1800f), (1800f, 20000f) };
+		for (int i = 0; i < 16; i++)
+		{
+			float a = rng.RandfRange(-1.5f, 1.5f);
+			float r = rng.RandfRange(500f, 2200f);
+			float x = Mathf.Sin(a) * r, z = -Mathf.Cos(a) * r - 60f;
+			if (Terrain.PlateauFactor(x, z) > 0.1f) continue;
+			float scale = rng.RandfRange(18f, 40f);
+			Place(root, Pick(rng, Family.SnowyPeak), x, z, scale, rng, collide: true, lodRanges: ranges,
+				sinkOverride: scale * 0.3f, widen: rng.RandfRange(1.1f, 1.7f));
+		}
+		// peaks are far away: no shadows at all (the LOD loop only disables them for LOD2)
+		foreach (var n in root.FindChildren("*", "MeshInstance3D", true, false))
+			if (n is MeshInstance3D mi && mi.GetSurfaceOverrideMaterial(0) is ShaderMaterial sm && (sm == Materials[Family.SnowyPeak] || sm == _snow))
+				mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
 	}
 
 	/// Foreground texture: a few hundred shrunk LOD2 rocks around the start, two MultiMeshes, no collision.
@@ -182,9 +286,10 @@ public static class Rocks
 	{
 		foreach (var fam in new[] { Family.AngularBoulder, Family.CrackedRock })
 		{
-			var v = Variants[(int)fam * 5 + 2];
+			var v = Variants[fam][2];
+			var part = v.Lods[2][0];
 			const int count = 260;
-			var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = v.Lods[2], InstanceCount = count };
+			var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = part.Mesh, InstanceCount = count };
 			int placed = 0;
 			for (int tries = 0; tries < count * 3 && placed < count; tries++)
 			{
@@ -194,7 +299,7 @@ public static class Rocks
 				if (new Vector2(x, z).DistanceTo(station) < 9f || Terrain.PlateauFactor(x, z) < 0.98f) continue;
 				float s = rng.RandfRange(0.03f, 0.11f) * (rng.Randf() < 0.07f ? 2.5f : 1f);
 				var basis = Basis.FromEuler(new Vector3(rng.RandfRange(-0.4f, 0.4f), rng.RandfRange(0, Mathf.Tau), rng.RandfRange(-0.4f, 0.4f))).Scaled(Vector3.One * s);
-				mm.SetInstanceTransform(placed++, new Transform3D(basis, new Vector3(x, Terrain.HeightAt(x, z) - s * 0.2f, z)) * v.MeshXf);
+				mm.SetInstanceTransform(placed++, new Transform3D(basis, new Vector3(x, Terrain.HeightAt(x, z) - s * 0.2f, z)) * part.Xf);
 			}
 			mm.VisibleInstanceCount = placed;
 			parent.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = Materials[fam], CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
