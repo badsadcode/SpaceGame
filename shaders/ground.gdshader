@@ -7,23 +7,25 @@ global uniform vec3 sun_dir;   // direction TOWARD the sun (world space)
 global uniform vec3 wind;      // xz = unit wind direction, y = strength 0..1
 
 varying vec3 wp;
+varying float vdist;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vdist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz); }
 
 void fragment() {
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	float n = vnoise(wp.xz * 0.05) * 0.8 + vnoise(wp.xz * 0.4) * 0.15 + vnoise(wp.xz * 3.0) * 0.05;
+	float detail = 1.0 - smoothstep(40.0, 260.0, vdist); // fine noise fades with distance so far terrain stays calm
+	float n = vnoise(wp.xz * 0.05) * 0.8 + vnoise(wp.xz * 0.4) * 0.15 * detail + vnoise(wp.xz * 3.0) * 0.05 * detail;
 
 	// Wind ripples: long crests across the wind direction, broken up by noise, only on gentle slopes.
 	vec2 wd = normalize(wind.xz + vec2(0.0001));
 	float along = dot(wp.xz, wd);
 	float ph = along * 2.2 + vnoise(wp.xz * 0.35) * 7.0;
-	float flatness = smoothstep(0.75, 0.95, wn.y);
+	float flatness = smoothstep(0.75, 0.95, wn.y) * (1.0 - smoothstep(60.0, 300.0, vdist));
 	float amp = 0.22 * flatness * (0.4 + 0.6 * vnoise(wp.xz * 0.08));
 	vec3 grad = vec3(wd.x, 0.0, wd.y) * cos(ph) * 2.2 * amp;
 	vec3 pn = normalize(wn - grad);
@@ -31,7 +33,7 @@ void fragment() {
 
 	// base: charcoal troughs to slate highs; faint strata by height
 	vec3 c = mix(PAL_CHARCOAL, PAL_SLATE, smoothstep(0.2, 0.8, n) * 0.85);
-	float strata = smoothstep(0.4, 0.6, sin(wp.y * 1.6 + n * 5.0) * 0.5 + 0.5);
+	float strata = smoothstep(0.4, 0.6, sin(wp.y * 0.35 + n * 5.0) * 0.5 + 0.5);
 	c = mix(c, PAL_FADED, strata * 0.12);
 
 	// sun-facing surfaces lean parchment, steep faces turn dark rock

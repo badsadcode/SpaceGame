@@ -33,6 +33,7 @@ public partial class Main : Node3D
 		BuildEnvironment();
 		BuildGround();
 		BuildMountains();
+		BuildLandmarks();
 		BuildShelter(new Vector3(7, Terrain.HeightAt(7, -22), -22));
 		BuildRocks();
 
@@ -109,9 +110,9 @@ public partial class Main : Node3D
 			// Distance haze (depth fog) tinted by the palette, plus volumetric scattering for shafts and depth.
 			FogEnabled = true,
 			FogLightColor = Faded,
-			FogDensity = 0.0016f,
+			FogDensity = 0.00045f,
 			FogSkyAffect = 0.0f,
-			FogAerialPerspective = 0.0f,
+			FogAerialPerspective = 0.45f,
 			VolumetricFogEnabled = true,
 			VolumetricFogDensity = 0.0022f,
 			VolumetricFogAlbedo = Slate,
@@ -128,7 +129,7 @@ public partial class Main : Node3D
 			ShadowEnabled = true,
 			ShadowBlur = 1.2f,
 			DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
-			DirectionalShadowMaxDistance = 260f,
+			DirectionalShadowMaxDistance = 400f,
 			LightVolumetricFogEnergy = 1.4f,
 		};
 		AddChild(sun);
@@ -149,18 +150,16 @@ public partial class Main : Node3D
 		AddChild(new Terrain());
 		// Far apron beyond the authored terrain, hidden by haze.
 		var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/ground.gdshader") };
-		AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(4000, 4000) }, MaterialOverride = mat, Position = new Vector3(0, -0.05f, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+		AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(60000, 60000) }, MaterialOverride = mat, Position = new Vector3(0, -0.05f, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 	}
 
-	/// Flat silhouette layers: the farther, the paler (atmospheric perspective without physical fog).
+	/// Two far mountain ranges beyond the real terrain: a huge, pale silhouette that anchors the horizon.
 	private void BuildMountains()
 	{
 		var layers = new (float z, Color c, float baseH, float amp, float freq, float seed)[]
 		{
-			(-900, Faded, 30, 90, 0.004f, 3),
-			(-650, Slate, 18, 85, 0.006f, 11),
-			(-420, Petrol.Lerp(Slate, 0.35f), 8, 70, 0.009f, 27),
-			(-260, Petrol, 2, 40, 0.014f, 41),
+			(-11500, Faded.Lerp(Parchment, 0.40f), 150, 1100, 0.00022f, 5),
+			(-9000, Faded.Lerp(Slate, 0.25f), 120, 650, 0.00035f, 19),
 		};
 		foreach (var l in layers)
 		{
@@ -172,12 +171,51 @@ public partial class Main : Node3D
 			mat.SetShaderParameter("seed", l.seed);
 			AddChild(new MeshInstance3D
 			{
-				Mesh = new QuadMesh { Size = new Vector2(Mathf.Abs(l.z) * 8f, 260) },
+				Mesh = new QuadMesh { Size = new Vector2(Mathf.Abs(l.z) * 8f, 2800) },
 				MaterialOverride = mat,
-				Position = new Vector3(0, 100, l.z),
+				Position = new Vector3(0, 1200, l.z),
 				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
 			});
 		}
+	}
+
+	/// Huge human-scale references on the horizon: dark slabs of the basin, and the banner's ring with a floating island inside it.
+	/// Their size against the tiny walker is what sells the planet's scale.
+	private void BuildLandmarks()
+	{
+		var rng = new RandomNumberGenerator { Seed = 12 };
+		// slabs: ~25 x 90 x 9 m, tilted a few degrees, standing in a loose group about 1.3 km out
+		for (int i = 0; i < 6; i++)
+		{
+			float x = 380 + i * 55 + rng.RandfRange(-25, 25), z = -1250 - rng.RandfRange(0, 260);
+			var size = new Vector3(rng.RandfRange(18, 30), rng.RandfRange(55, 110), rng.RandfRange(7, 11));
+			AddChild(new MeshInstance3D
+			{
+				Mesh = new BoxMesh { Size = size },
+				Position = new Vector3(x, Terrain.HeightAt(x, z) + size.Y * 0.4f, z),
+				RotationDegrees = new Vector3(rng.RandfRange(-3, 3), rng.RandfRange(-25, 25), rng.RandfRange(-4, 4)),
+				MaterialOverride = Matte(i % 2 == 0 ? Petrol : Charcoal),
+			});
+		}
+
+		// the ring: upright torus, about 600 m across, a third buried; the island hangs in its opening
+		const float R = 420f;
+		float rx = -380, rz = -2350;
+		float centreY = Terrain.HeightAt(rx, rz) + R * 0.6f;
+		AddChild(new MeshInstance3D
+		{
+			Mesh = new TorusMesh { InnerRadius = R - 46, OuterRadius = R + 46, Rings = 64, RingSegments = 24 },
+			Position = new Vector3(rx, centreY, rz),
+			RotationDegrees = new Vector3(90, 0, 0),
+			// The ring stays burnt orange at any distance (as in the banner): it opts out of the haze.
+			MaterialOverride = new StandardMaterial3D { AlbedoColor = Burnt.Lerp(Parchment, 0.12f), Roughness = 1f, DisableFog = true },
+		});
+		var island = new Node3D { Position = new Vector3(rx + 20, centreY + 30, rz - 30) };
+		AddChild(island);
+		island.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 130, BottomRadius = 0, Height = 120, RadialSegments = 10 }, Position = new Vector3(0, -60, 0), MaterialOverride = Matte(Petrol) });
+		island.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(34, 13, 20) }, Position = new Vector3(-26, 6, 0), MaterialOverride = Matte(Burnt) });
+		island.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 1.2f, BottomRadius = 1.2f, Height = 52 }, Position = new Vector3(-8, 26, 5), MaterialOverride = Matte(Petrol) });
+		island.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 18, Height = 28 }, Position = new Vector3(52, 12, -12), MaterialOverride = Matte(Charcoal) });
 	}
 
 	private static StandardMaterial3D Matte(Color c) => new() { AlbedoColor = c, Roughness = 1f, MetallicSpecular = 0f };

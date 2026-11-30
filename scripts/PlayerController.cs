@@ -11,7 +11,7 @@ public partial class PlayerController : CharacterBody3D
 	[Export] public float WalkSpeed = 3.2f;
 	[Export] public float SprintSpeed = 5.8f;
 	[Export] public float MouseSensitivity = 0.0025f;
-	[Export] public float CameraDistance = 4.2f;
+	[Export] public float CameraDistance = 6.5f;
 
 	private Node3D _pivot = null!;
 	private Node3D _model = null!;
@@ -29,11 +29,11 @@ public partial class PlayerController : CharacterBody3D
 		_model = LoadModel();
 		AddChild(_model);
 
-		_pivot = new Node3D { Position = new Vector3(0, 1.5f, 0) };
+		_pivot = new Node3D { Position = new Vector3(0, 1.7f, 0) };
 		AddChild(_pivot);
 		var arm = new SpringArm3D { SpringLength = CameraDistance, Margin = 0.2f };
 		_pivot.AddChild(arm);
-		Camera = new Camera3D { Fov = 62, Far = 4000, Current = true };
+		Camera = new Camera3D { Fov = 48, Far = 20000, Current = true };
 		arm.AddChild(Camera);
 
 		Input.MouseMode = Input.MouseModeEnum.Captured;

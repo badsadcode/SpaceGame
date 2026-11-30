@@ -4,7 +4,7 @@ shader_type sky;
 #include "palette.gdshaderinc"
 
 uniform vec3 planet_dir = vec3(-0.50, 0.30, -0.81);
-uniform float planet_radius : hint_range(0.05, 0.8) = 0.34;
+uniform float planet_radius : hint_range(0.05, 0.8) = 0.23;
 uniform vec3 sun_dir = vec3(0.55, 0.22, -0.8);
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
