@@ -1,9 +1,10 @@
 shader_type canvas_item;
 // Final pass: palette grade -> gentle static dither -> stationary screen-space paper -> (UI is drawn above this).
 // Stage order matches the design doc; nothing here animates, so nothing shimmers.
+// The screen texture is sampled 1:1 with filter_nearest: asking for mipmaps would make Godot build a mip chain every frame.
 #include "palette.gdshaderinc"
 
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat_disable;
+uniform sampler2D screen_tex : hint_screen_texture, filter_nearest, repeat_disable;
 uniform float grade_amount : hint_range(0.0, 1.0) = 0.55;
 uniform float paper_strength : hint_range(0.0, 0.2) = 0.04;
 uniform float dither_strength : hint_range(0.0, 0.05) = 0.012;

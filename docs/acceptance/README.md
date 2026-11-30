@@ -17,3 +17,4 @@ planet is a sky-shader disc (no parallax); ground is still flat and featureless.
 - `lighting_pass2_sun9_1080p.png` - sun-facing parchment tint, wind ripples, rock clusters, lit planet, bounce light
 - `sun_4deg_top_22deg_bottom.png` - time-of-day comparison (`--sun=<elevation degrees>`; default is now 12)
 - `vastness_pass1_1080p.png` - 8 km terrain at three scales, ring + floating island (2.4 km), basin slabs (1.3 km), sky-coloured aerial haze, longer/narrower camera
+- `plateau_start_1080p.png` - new start: plateau ~110 m above the basin, cliff edge ahead, walkable slope on the right

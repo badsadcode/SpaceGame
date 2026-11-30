@@ -32,7 +32,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(pn, 0.0)).xyz);
 
 	// base: charcoal troughs to slate highs; faint strata by height
-	vec3 c = mix(PAL_CHARCOAL, PAL_SLATE, smoothstep(0.2, 0.8, n) * 0.85);
+	vec3 c = mix(mix(PAL_CHARCOAL, PAL_PETROL, 0.6), PAL_SLATE, smoothstep(0.2, 0.8, n) * 0.85);
 	float strata = smoothstep(0.4, 0.6, sin(wp.y * 0.35 + n * 5.0) * 0.5 + 0.5);
 	c = mix(c, PAL_FADED, strata * 0.12);
 

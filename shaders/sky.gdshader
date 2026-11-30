@@ -6,6 +6,9 @@ shader_type sky;
 uniform vec3 planet_dir = vec3(-0.50, 0.30, -0.81);
 uniform float planet_radius : hint_range(0.05, 0.8) = 0.23;
 uniform vec3 sun_dir = vec3(0.55, 0.22, -0.8);
+// Advanced from C# a few times a second. Deliberately not the built-in time: a sky shader that reads it makes
+// Godot re-render the radiance cubemap (our ambient light source) every frame.
+uniform float cloud_drift = 0.0;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
@@ -24,7 +27,7 @@ void sky() {
 	col = mix(col, lin(PAL_SLATE), smoothstep(0.55, 1.0, h) * 0.85);
 
 	// long, slow cloud bands
-	float band = vnoise(vec2(d.x / max(h + 0.25, 0.1) * 0.7 + TIME * 0.004, h * 9.0));
+	float band = vnoise(vec2(d.x / max(h + 0.25, 0.1) * 0.7 + cloud_drift, h * 9.0));
 	float bands = smoothstep(0.55, 0.85, band) * smoothstep(0.02, 0.22, h) * (1.0 - smoothstep(0.35, 0.7, h));
 	col = mix(col, mix(lin(PAL_FADED), lin(PAL_PARCH), 0.45), bands * 0.5);
 

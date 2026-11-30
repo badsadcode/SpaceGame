@@ -25,6 +25,7 @@ jobs:
       - name: Install export templates
         run: |
           mkdir -p ~/.local/share/godot/export_templates
+          # The image ships templates under /root, but container jobs run with HOME=/github/home.
           mv /root/.local/share/godot/export_templates/4.4.1.stable.mono ~/.local/share/godot/export_templates/ 2>/dev/null || true
           ls ~/.local/share/godot/export_templates
 
@@ -35,6 +36,14 @@ jobs:
         run: |
           mkdir -p build/windows
           godot --headless --export-release "Windows Desktop" build/windows/Nadir.exe
+
+      # A .NET export can "succeed" without the compiled game code (e.g. no .sln). Fail loudly instead.
+      - name: Verify build contents
+        run: |
+          test -f build/windows/Nadir.exe
+          test -f build/windows/Nadir.pck
+          test -f build/windows/data_SpaceGame_windows_x86_64/SpaceGame.dll
+          echo "Build contains exe, pck and the compiled game assembly."
 
       - name: Package
         run: |

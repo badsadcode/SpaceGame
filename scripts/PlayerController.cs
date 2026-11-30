@@ -32,6 +32,7 @@ public partial class PlayerController : CharacterBody3D
 		_pivot = new Node3D { Position = new Vector3(0, 1.7f, 0) };
 		AddChild(_pivot);
 		var arm = new SpringArm3D { SpringLength = CameraDistance, Margin = 0.2f };
+		arm.AddExcludedObject(GetRid()); // never collide the camera with our own capsule
 		_pivot.AddChild(arm);
 		Camera = new Camera3D { Fov = 48, Far = 20000, Current = true };
 		arm.AddChild(Camera);
